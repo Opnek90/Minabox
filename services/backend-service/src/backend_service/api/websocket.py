@@ -31,6 +31,15 @@ class WebSocketManager:
         """Store the last enriched audio_status payload for new-client greeting."""
         self._last_audio_status_payload = payload
 
+    def get_last_audio_status_payload(self) -> dict[str, Any] | None:
+        """The last enriched status, or None before the first one arrived.
+
+        The greeting above is not the only reader any more: the Home Assistant
+        bridge needs the same enriched payload, because the raw one on
+        ``audio/status`` carries a track id and no title.
+        """
+        return self._last_audio_status_payload
+
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register new WebSocket connection.
 

@@ -1,0 +1,58 @@
+# Bridge the box's broker into another one — the case where Home Assistant
+# already runs MQTT for other devices (Zigbee2MQTT, Tasmota, …) and adding a
+# second MQTT integration answers "single_instance_allowed".
+#
+# Copy this file to bridge.conf next to it, fill in the four values marked
+# CHANGE, and restart the broker:
+#
+#     cp bridge.conf.example bridge.conf
+#     docker compose restart mqtt
+#
+# bridge.conf is git-ignored: it carries the other broker's password.
+#
+# The box connects outwards, so nothing has to be opened towards it. If the
+# other broker is unreachable the bridge simply keeps retrying — the box's own
+# services talk to their local broker either way and are unaffected.
+
+connection minabox-to-homeassistant
+
+# CHANGE: address and port of the other broker. For the Mosquitto add-on in
+# Home Assistant this is the address of the Home Assistant host, port 1883.
+address homeassistant.local:1883
+
+# CHANGE: an account on that broker. The Mosquitto add-on uses a Home
+# Assistant user; create one for the box rather than reusing your own.
+remote_username minabox
+remote_password CHANGE_ME
+
+# A client id the other broker sees. Must be unique there — a second box needs
+# a different one, or the two will keep kicking each other off.
+remote_clientid minabox-bridge
+
+bridge_protocol_version mqttv311
+# The bridge keeps its subscriptions across a reconnect, so commands sent while
+# the connection was down are not lost.
+cleansession false
+start_type automatic
+restart_timeout 30
+notifications false
+# Marks the connection as a bridge, which is what stops a message from being
+# sent back the way it came.
+try_private true
+
+# What crosses over, and in which direction. "out" is box → Home Assistant.
+#
+# The discovery message is what makes the device appear. Retained here and
+# retained over there, so a restarted Home Assistant finds it again.
+# CHANGE this line if you changed the discovery prefix in the settings.
+topic homeassistant/device/minabox_+/config out 1
+
+# The state the entities read.
+topic minabox/+/ha/availability out 1
+topic minabox/+/ha/player out 1
+topic minabox/+/ha/system out 1
+topic minabox/+/ha/limits out 1
+
+# "in" is Home Assistant → box: the commands. Nothing else comes back this
+# way, and nothing on this list can start content.
+topic minabox/+/ha/cmd/# in 1

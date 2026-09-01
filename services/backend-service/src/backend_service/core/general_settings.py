@@ -21,6 +21,8 @@ from typing import Any
 
 import structlog
 
+from backend_service.core.json_store import write_json_atomic
+
 logger = structlog.get_logger(__name__)
 
 _lock = threading.Lock()
@@ -72,6 +74,35 @@ def read_general_settings() -> dict[str, Any]:
     return value
 
 
+def update_general_settings(patch: dict[str, Any]) -> dict[str, Any]:
+    """Merge ``patch`` into the settings file and return the result.
+
+    Merged rather than written whole, for the same reason the settings route
+    merges: the keys in the file belong to a dozen different screens, and a
+    caller that knows about two of them must not drop the other ten.
+
+    Raises ``OSError`` when the file cannot be written - a silent failure here
+    would leave the caller believing a limit was switched off.
+    """
+    path = general_settings_path()
+    current: dict[str, Any] = {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            current = loaded
+    except (OSError, json.JSONDecodeError, ValueError):
+        # No file yet, or a damaged one. Both mean "no overrides"; writing the
+        # patch on its own is the repair.
+        pass
+    current.update(patch)
+    write_json_atomic(path, current)
+    # The atomic replace gives the file a new inode, so the fingerprint cache
+    # picks it up on the next read by itself. Dropped here anyway, so a reader
+    # in this process sees the new value even on a file system that reuses one.
+    invalidate()
+    return current
+
+
 def invalidate() -> None:
     """Forget the cached copy - for tests, and after writing the file."""
     global _cache_key, _cache_value
@@ -79,4 +110,9 @@ def invalidate() -> None:
         _cache_key, _cache_value = None, {}
 
 
-__all__ = ["general_settings_path", "invalidate", "read_general_settings"]
+__all__ = [
+    "general_settings_path",
+    "invalidate",
+    "read_general_settings",
+    "update_general_settings",
+]

@@ -36,6 +36,7 @@ from backend_service.api.websocket import websocket_endpoint, ws_manager
 from backend_service.config_schema import AppConfig
 from backend_service.core.api_errors import ApiError, api_error_handler
 from backend_service.core.db_manager import DatabaseManager, init_db
+from backend_service.core.homeassistant import HomeAssistantBridge
 from backend_service.core.mqtt_client import MQTTClient
 from backend_service.core.mqtt_handlers import MQTTHandlers
 from backend_service.core.podcast_fetcher import run_podcast_fetch_loop
@@ -62,6 +63,8 @@ class BackendService:
         self._podcast_fetch_task: asyncio.Task | None = None
         self._temperature_log_task: asyncio.Task | None = None
         self._update_check_task: asyncio.Task | None = None
+        self._homeassistant: HomeAssistantBridge | None = None
+        self._homeassistant_task: asyncio.Task | None = None
 
     async def start(self) -> None:
         """Start the backend service."""
@@ -96,6 +99,17 @@ class BackendService:
         # Initialize MQTT client
         logger.debug("initializing_mqtt_client")
         self._mqtt_client = MQTTClient(self.config)
+        # Home Assistant reads availability from a retained topic, and a
+        # backend that dies has no chance to write "offline" itself. Declared
+        # unconditionally and before start(), because a will only takes effect
+        # on the next connect -- switching the announcement on later must not
+        # need a restart to get its availability back.
+        self._mqtt_client.set_will(
+            self.config.get_mqtt_topic("ha", "availability"),
+            "offline",
+            qos=1,
+            retain=True,
+        )
         # Connects in the background and retries forever. Startup must not
         # depend on the broker being reachable -- that dependency is what took
         # the services down when the broker restarted.
@@ -163,6 +177,13 @@ class BackendService:
             retain=True,
         )
         logger.debug("config_general_published_retained", topic=topic)
+
+        # Announce the box to Home Assistant. The bridge reads its own setting
+        # on every pass, so it needs nothing here beyond being started -- an
+        # off switch is simply a pass that retracts the device again.
+        self._homeassistant = HomeAssistantBridge(self._mqtt_client, self._mqtt_handlers)
+        await self._homeassistant.setup()
+        self._homeassistant_task = asyncio.create_task(self._homeassistant.run())
 
         # Start podcast RSS fetch loop (daily)
         self._podcast_fetch_task = asyncio.create_task(run_podcast_fetch_loop(self._db))
@@ -303,6 +324,22 @@ class BackendService:
                 await self._update_check_task
             except asyncio.CancelledError:
                 pass
+
+        # Stop the Home Assistant bridge and mark the box unavailable while
+        # the connection is still up -- the will only fires on an unclean end.
+        if self._homeassistant_task:
+            self._homeassistant_task.cancel()
+            try:
+                await self._homeassistant_task
+            except asyncio.CancelledError:
+                pass
+        if self._homeassistant and self._mqtt_client:
+            try:
+                await self._mqtt_client.publish_state(
+                    self._homeassistant.availability_topic, "offline", retain=True
+                )
+            except Exception as exc:  # noqa: BLE001 - shutdown must not fail on this
+                logger.debug("homeassistant_offline_publish_failed", error=str(exc))
 
         # Stop MQTT
         if self._mqtt_client:

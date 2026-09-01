@@ -41,6 +41,7 @@ class MQTTClient(BaseMQTTClient):
         )
         self.config = config
         self._message_handlers: dict[str, list[Callable]] = {}
+        self._raw_handlers: dict[str, list[Callable]] = {}
         logger.debug(
             "mqtt_client_initialized",
             broker=config.mqtt_broker,
@@ -64,6 +65,21 @@ class MQTTClient(BaseMQTTClient):
         """
         if handler is not None:
             self._message_handlers.setdefault(topic, []).append(handler)
+        await super().subscribe(topic, qos=qos)
+
+    async def subscribe_raw(self, topic: str, handler: Callable, qos: int = 1) -> None:
+        """Subscribe with a handler that is given the payload as plain text.
+
+        Everything Minabox publishes is JSON, so the handlers above decode it
+        first. Home Assistant does not: its commands are bare payloads like
+        ``ON`` or ``play_pause``, which no JSON parser accepts.
+
+        Args:
+            topic: MQTT topic to subscribe (supports wildcards +, #)
+            handler: Async function called with (topic, payload_text)
+            qos: Quality of Service level
+        """
+        self._raw_handlers.setdefault(topic, []).append(handler)
         await super().subscribe(topic, qos=qos)
 
     # ------------------------------------------------------------------
@@ -108,7 +124,7 @@ class MQTTClient(BaseMQTTClient):
     async def publish_state(
         self,
         topic: str,
-        payload: dict[str, Any],
+        payload: dict[str, Any] | str,
         qos: int = 1,
         retain: bool = True,
     ) -> bool:
@@ -116,6 +132,11 @@ class MQTTClient(BaseMQTTClient):
 
         Used for retained announcements made during startup, which must not be
         able to fail the boot when the broker is briefly away.
+
+        A string payload is passed through untouched - the timestamp below is
+        added to Minabox's own dict payloads, and a subscriber outside the
+        project (Home Assistant reading a discovery message) rejects a key it
+        does not know.
         """
         if isinstance(payload, dict) and "timestamp" not in payload:
             payload["timestamp"] = datetime.now(UTC).isoformat()
@@ -123,7 +144,9 @@ class MQTTClient(BaseMQTTClient):
             self, topic, payload, qos=qos, retain=retain, remember=True
         )
         if delivered:
-            record_mqtt("out", topic, json.dumps(payload))
+            record_mqtt(
+                "out", topic, payload if isinstance(payload, str) else json.dumps(payload)
+            )
         return delivered
 
     # ------------------------------------------------------------------
@@ -142,25 +165,49 @@ class MQTTClient(BaseMQTTClient):
             payload: Message payload (JSON string)
         """
         record_mqtt("in", topic, payload)
+
+        for pattern, handlers in self._raw_handlers.items():
+            if self._topic_matches(topic, pattern):
+                for handler in handlers:
+                    try:
+                        await handler(topic, payload)
+                    except Exception as e:
+                        logger.error(
+                            "mqtt_raw_handler_error",
+                            topic=topic,
+                            pattern=pattern,
+                            error=str(e),
+                        )
+
+        # Decoded only when someone is waiting for the decoded form. A topic
+        # that only has raw handlers carries payloads that are not JSON, and
+        # trying anyway would log an error for every one of them.
+        matching = [
+            (pattern, handlers)
+            for pattern, handlers in self._message_handlers.items()
+            if self._topic_matches(topic, pattern)
+        ]
+        if not matching:
+            return
+
         try:
             data = json.loads(payload)
-            logger.debug("mqtt_message_received", topic=topic, data=data)
-
-            # Find matching handlers (exact match or wildcard)
-            for pattern, handlers in self._message_handlers.items():
-                if self._topic_matches(topic, pattern):
-                    for handler in handlers:
-                        try:
-                            await handler(topic, data)
-                        except Exception as e:
-                            logger.error(
-                                "mqtt_handler_error",
-                                topic=topic,
-                                pattern=pattern,
-                                error=str(e),
-                            )
         except json.JSONDecodeError as e:
             logger.error("mqtt_invalid_json", topic=topic, error=str(e))
+            return
+
+        logger.debug("mqtt_message_received", topic=topic, data=data)
+        for pattern, handlers in matching:
+            for handler in handlers:
+                try:
+                    await handler(topic, data)
+                except Exception as e:
+                    logger.error(
+                        "mqtt_handler_error",
+                        topic=topic,
+                        pattern=pattern,
+                        error=str(e),
+                    )
 
     def _topic_matches(self, topic: str, pattern: str) -> bool:
         """Check if topic matches pattern (supports wildcards).

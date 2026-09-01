@@ -23,8 +23,9 @@ import { SystemMaintenanceSection } from '@/components/admin/SystemMaintenanceSe
 import { SystemStatusPanel } from '@/components/admin/SystemStatus';
 import { SettingsSection } from '@/components/admin/SettingsSection';
 import {
-  AdvancedSettingsForm, AudioConfigForm, DesignSettingsForm, MediaImportDomainsForm, MediaPathForm,
-  PlaybackSettingsForm, RFIDConfigForm, SleepTimerSettingsForm, UploadLimitForm,
+  AdvancedSettingsForm, AudioConfigForm, DesignSettingsForm, HomeAssistantForm,
+  MediaImportDomainsForm, MediaPathForm, PlaybackSettingsForm, RFIDConfigForm,
+  SleepTimerSettingsForm, UploadLimitForm,
 } from '@/components/admin/ConfigForm';
 import {
   SETTINGS_INDEX, SETTINGS_SECTIONS, sectionDomId,
@@ -60,6 +61,7 @@ const SECTION_CONTENT: Record<string, React.ReactNode> = {
   ),
   display: <DisplayConfigPanel />,
   network: <NetworkPanel />,
+  homeassistant: <HomeAssistantForm />,
   media_path: <MediaPathForm />,
   upload_limit: <UploadLimitForm />,
   media_import_domains: <MediaImportDomainsForm />,

@@ -19,6 +19,10 @@ from backend_service.config import get_config
 from backend_service.core.api_errors import ApiError
 from backend_service.core.capabilities import require_feature
 from backend_service.core.debug_export.runtime_buffers import structlog_ring_processor
+from backend_service.core.homeassistant import (
+    DEFAULT_DISCOVERY_PREFIX,
+    clamp_discovery_prefix,
+)
 from backend_service.core.json_store import write_json_atomic
 from backend_service.core.media_settings import (
     DEFAULT_ALLOWED_DOMAINS,
@@ -149,6 +153,8 @@ def _general_settings_read() -> dict:
     upload_size_mb = max_upload_size_mb()
     media_import_allowed_domains = sorted(DEFAULT_ALLOWED_DOMAINS)
     online_metadata_lookup_enabled = False
+    homeassistant_discovery_enabled = False
+    homeassistant_discovery_prefix = DEFAULT_DISCOVERY_PREFIX
     if GENERAL_SETTINGS_PATH.exists():
         try:
             data = json.loads(GENERAL_SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -178,6 +184,12 @@ def _general_settings_read() -> dict:
                 )
             online_metadata_lookup_enabled = bool(
                 data.get("online_metadata_lookup_enabled", False)
+            )
+            homeassistant_discovery_enabled = bool(
+                data.get("homeassistant_discovery_enabled", False)
+            )
+            homeassistant_discovery_prefix = clamp_discovery_prefix(
+                data.get("homeassistant_discovery_prefix")
             )
             raw_times = data.get("allowed_usage_times")
             if isinstance(raw_times, list):
@@ -213,6 +225,8 @@ def _general_settings_read() -> dict:
         "max_upload_size_mb": upload_size_mb,
         "media_import_allowed_domains": media_import_allowed_domains,
         "online_metadata_lookup_enabled": online_metadata_lookup_enabled,
+        "homeassistant_discovery_enabled": homeassistant_discovery_enabled,
+        "homeassistant_discovery_prefix": homeassistant_discovery_prefix,
     }
 
 
@@ -257,6 +271,8 @@ async def update_general_config(body: dict) -> dict:
         "max_upload_size_mb",
         "media_import_allowed_domains",
         "online_metadata_lookup_enabled",
+        "homeassistant_discovery_enabled",
+        "homeassistant_discovery_prefix",
         # Setup wizard (docs/services/webui/Setup-Wizard.md). Without these
         # keys the filter below drops them silently, and the wizard would come
         # back on every visit.
@@ -316,6 +332,14 @@ async def update_general_config(body: dict) -> dict:
     if "online_metadata_lookup_enabled" in data:
         data["online_metadata_lookup_enabled"] = bool(
             data["online_metadata_lookup_enabled"]
+        )
+    if "homeassistant_discovery_enabled" in data:
+        data["homeassistant_discovery_enabled"] = bool(
+            data["homeassistant_discovery_enabled"]
+        )
+    if "homeassistant_discovery_prefix" in data:
+        data["homeassistant_discovery_prefix"] = clamp_discovery_prefix(
+            data["homeassistant_discovery_prefix"]
         )
     try:
         GENERAL_SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)

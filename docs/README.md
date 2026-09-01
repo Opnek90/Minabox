@@ -12,6 +12,8 @@ Raspberry Pi.
   to tell them apart.
 - **[DebugExport.md](DebugExport.md)** – what is in the diagnostics package that
   the web UI produces under *Settings → Diagnostics*.
+- **[HomeAssistant.md](HomeAssistant.md)** – announce the box to Home Assistant
+  over MQTT discovery: what you get, and what it deliberately cannot do.
 
 ## Architecture
 

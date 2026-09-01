@@ -589,6 +589,14 @@ export interface GeneralConfig {
    * title and artist to a third party. Applied without a restart.
    */
   online_metadata_lookup_enabled?: boolean;
+  /**
+   * Announce the box to Home Assistant over MQTT discovery. Off by default;
+   * publishes to the same broker the services already use. Applied without a
+   * restart - the backend picks the setting up on its next pass.
+   */
+  homeassistant_discovery_enabled?: boolean;
+  /** Discovery prefix Home Assistant listens on. Default `homeassistant`. */
+  homeassistant_discovery_prefix?: string;
 }
 
 /** Progress of POST /tracks/metadata/backfill. */

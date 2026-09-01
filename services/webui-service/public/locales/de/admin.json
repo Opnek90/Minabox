@@ -249,6 +249,15 @@
     "security": "Sicherheit",
     "sound": "Ton"
   },
+  "homeassistant": {
+    "title": "Home Assistant",
+    "broker_note": "Home Assistant muss dafür den MQTT-Broker der Box verwenden — entweder direkt oder als Brücke zu dem, den es ohnehin nutzt.",
+    "section_hint": "Die Box meldet sich per MQTT-Discovery an und erscheint dann in Home Assistant als ein Gerät: Wiedergabestatus, Titel, Interpret, Lautstärke, Temperatur und Hörzeit von heute, dazu Knöpfe für Play/Pause, Stopp und Weiterspringen sowie Schalter für Tageslimit und Nutzungszeiten. Home Assistant kennt keinen MQTT-Mediaplayer, deshalb kommen die Angaben als einzelne Entitäten und nicht als eine Player-Karte. Inhalte starten kann von hier niemand — nur weiterführen, was eine Karte schon gestartet hat.",
+    "enabled": "Box an Home Assistant melden",
+    "enabled_hint": "Standardmäßig aus. Solange es an ist, kann alles, was den Broker erreicht, die Lautstärke ändern, die Wiedergabe anhalten und das Tageslimit abschalten. Wieder ausschalten entfernt das Gerät aus Home Assistant.",
+    "prefix": "Discovery-Präfix",
+    "prefix_hint": "Das Topic, auf dem Home Assistant nach neuen Geräten horcht. Nur ändern, wenn es in Home Assistant geändert wurde — dort ist „homeassistant“ die Voreinstellung."
+  },
   "leds": {
     "add_led": "LED hinzufügen",
     "bindings": {

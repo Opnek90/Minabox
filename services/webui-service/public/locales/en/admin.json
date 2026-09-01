@@ -249,6 +249,15 @@
     "security": "Security",
     "sound": "Sound"
   },
+  "homeassistant": {
+    "title": "Home Assistant",
+    "broker_note": "Home Assistant needs to use the box's own MQTT broker for this — either directly, or bridged to the one it already uses.",
+    "section_hint": "The box announces itself over MQTT discovery and then appears in Home Assistant as one device: playback state, title, artist, volume, temperature and today's listening time, plus buttons for play/pause, stop and skipping, and switches for the daily limit and the usage windows. Home Assistant has no MQTT media player, so these arrive as separate entities rather than as one player card. Nothing here can start content — only carry on with what a card has already started.",
+    "enabled": "Announce the box to Home Assistant",
+    "enabled_hint": "Off by default. While it is on, anything that can reach the broker can change the volume, pause playback and switch the daily limit off. Turning it off again removes the device from Home Assistant.",
+    "prefix": "Discovery prefix",
+    "prefix_hint": "The topic Home Assistant listens on for new devices. Leave this alone unless you changed it in Home Assistant — the default there is “homeassistant”."
+  },
   "leds": {
     "add_led": "Add LED",
     "bindings": {

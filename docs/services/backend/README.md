@@ -91,6 +91,7 @@ services/backend-service/src/backend_service/
 │   ├── container_registry.py   container discovery and stats via the Docker socket
 │   ├── update_check.py         running versions against the release manifest
 │   ├── system_alerts.py        active alerts, keyed by code, most severe wins
+│   ├── homeassistant.py        optional MQTT discovery announcement — see 3.9
 │   ├── temperature_logger.py   background loop: sample, retain, alert
 │   ├── podcast_fetcher.py      background loop: fetch RSS, insert new episodes
 │   └── debug_export/           the diagnostic archive — see docs/DebugExport.md
@@ -436,6 +437,56 @@ Container logs rotate and MQTT traffic is not persisted at all, yet "the button
 press never reached the backend" is only answerable if the last few hundred
 messages are still around.
 
+### 3.9 Home Assistant
+
+`core/homeassistant.py` announces the box over MQTT discovery, so it appears in
+Home Assistant on its own. It is off by default
+(`homeassistant_discovery_enabled`) and adds no connection: it publishes onto
+the broker every service already uses, and pointing Home Assistant at that
+broker — directly or bridged — is the user's side of the arrangement.
+
+**There is no MQTT media player.** Home Assistant's MQTT integration has no
+`media_player` platform; the supported ones are sensor, number, switch, button
+and friends. The box therefore appears as one device made of separate
+entities — a state, title and artist sensor, a volume number, a mute switch,
+four transport buttons, the temperature and today's listening time, and the two
+parental switches — rather than as a single player card. A template media
+player can be layered on those inside Home Assistant; that is a decision for
+the user's configuration, not something the box can publish.
+
+Everything is published **retained**, including the one device-based discovery
+message that defines the whole device. Home Assistant restarts, and a box that
+announced itself once would come back as an empty device.
+
+`HomeAssistantBridge.tick()` runs every 30 seconds and reads the setting on
+every pass. Nothing has to tell the bridge that the setting changed: switching
+it on announces the device on the next tick, switching it off publishes the
+empty payload that removes it again, and a changed prefix clears the old topic
+first so Home Assistant does not keep a second, stale copy of the same box. The
+player state does not wait for the tick — the bridge subscribes to
+`audio/status` alongside the backend's own handler and republishes immediately.
+
+Availability comes from the client's will, declared before `start()` and
+therefore regardless of the setting: a backend that dies has no chance to write
+`offline` itself.
+
+**Commands cannot start content.** Volume, mute and the four transport buttons
+act on what is already loaded; there is no "play this playlist". Anything that
+can reach the broker would otherwise be able to play whatever it liked, at any
+time, past the usage windows the parents set. The two switches that *do* write
+are the ones a parent would want on a phone anyway — the daily limit and the
+usage windows — and they go through the same `general_settings.json` the web UI
+writes.
+
+Mute deserves a note: the audio service offers `mute-toggle` and nothing else,
+while Home Assistant sends a wanted state. The bridge compares the two and
+sends nothing when they already agree, so turning mute on twice does not turn
+it off.
+
+Transport commands are routed into `ButtonHandler`, the same code a physical
+button reaches, `playback_intent_active` and all — a second entry point with
+its own idea of what "next" means is how the two would drift apart.
+
 ## 4. Public Interfaces
 
 ### 4.1 REST API
@@ -618,10 +669,16 @@ Every message is `{"type": ..., "data": {...}, "timestamp": ...}`.
 | `audio/position-report` | persist the resume position |
 | `button/+` | every mapped button action |
 | `button/raw-event` | every physical press, mapped or not |
+| `ha/cmd/+` | commands from Home Assistant — see 3.9 |
 
 `rfid/presence` is retained by the RFID service, so a reconnecting backend
 learns the current card state immediately. That is what makes the "repeat while
 the card lies there" mode work after a restart.
+
+`ha/cmd/+` is the one subscription whose payloads are **not** JSON: Home
+Assistant publishes bare text (`ON`, `55`, `play_pause`). It is registered with
+`subscribe_raw()` rather than `subscribe()`, and `_handle_message` only decodes
+a payload when a JSON handler is actually waiting for it.
 
 ### 4.4 MQTT — published
 
@@ -638,6 +695,16 @@ the card lies there" mode work after a restart.
 | `<service>/config/reload` | `{}` for audio, led, button, display |
 | `config/general` | retained; currently `log_level` |
 | `system/service-error`, `system/service-started` | overheating raised and cleared |
+| `ha/availability` | retained; `online` / `offline`, also the client's will |
+| `ha/player` | retained; `state`, `title`, `artist`, `album`, `volume`, `muted` |
+| `ha/system` | retained; `temperature`, `listening_minutes_today` |
+| `ha/limits` | retained; `daily_limit`, `usage_times` as `ON` / `OFF` |
+| `<discovery_prefix>/device/minabox_<id>/config` | retained; the Home Assistant discovery message |
+
+The four `ha/*` topics and the discovery message are only written while the
+announcement is switched on (3.9). The discovery topic is the only thing the
+backend publishes **outside** the `minabox/<device_id>/` tree — that is where
+Home Assistant looks, and the prefix is configurable for the same reason.
 
 ### 4.5 Web authentication
 
@@ -698,6 +765,17 @@ clamps every value, and **merges** with the file on disk so a partial update
 from one tab does not drop the keys another tab owns. Changing `log_level` takes
 effect in this process immediately and is published retained on `config/general`
 so the other services follow.
+
+`core/general_settings.py` is the one reader, with a fingerprint cache keyed on
+what the file system reports; `update_general_settings()` is the merging writer
+the Home Assistant switches go through, so a caller that knows about two keys
+cannot drop the other ten.
+
+Two keys belong to the Home Assistant announcement (3.9):
+`homeassistant_discovery_enabled` (default `false`) and
+`homeassistant_discovery_prefix` (default `homeassistant`). The prefix is
+clamped rather than rejected — a stray slash or wildcard would produce a topic
+nobody is listening on, and a text field must not be able to do that quietly.
 
 **Service configs** are the other services' own JSON files, mounted under
 `CONFIG_SERVICES_PATH`. `GET` returns the file, `PUT` writes it and publishes
@@ -842,6 +920,7 @@ break silently:
 | `test_media_downloader_client.py`, `test_media_settings.py`, `test_track_domain_check.py` | retries, the allow-list, the domain check |
 | `test_track_metadata.py`, `test_online_metadata.py` | tag/cover mapping per format, the cover size cap, and that the online lookup swallows every failure |
 | `test_temperature_logger.py`, `test_folder_routes.py`, `test_api_smoke.py`, `test_network_status_public.py` | the loops, folder deletion semantics, route wiring |
+| `test_homeassistant.py` | the discovery payload Home Assistant will accept, that commands arrive as text, and that mute stays a wanted state (3.9) |
 
 ```bash
 .venv/bin/ruff check services/backend-service
@@ -866,6 +945,7 @@ break silently:
 | expose another service's config | `routes_config.py` | that service's reload topic, and a validation test like `test_display_config_validation.py` — a config the backend writes must be one the service can load |
 | proxy a new host action | `api/routes_host.py` | the host-helper route; choose `_proxy()` or `_proxy_optional()` deliberately |
 | add a system alert | `core/system_alerts.py` | its severity, the `errors`/`admin` translations, and who clears it |
+| add a Home Assistant entity | `build_discovery_payload()` in `core/homeassistant.py` | a state topic it reads and the publisher that fills it; a command handler in `_on_command` if it writes; the platform must be one the MQTT integration actually has |
 | add a debug-export collector | `core/debug_export/collectors/` | register it, give it a description in `descriptions.py`, check redaction — see `docs/DebugExport.md` |
 
 ### Invariants
@@ -895,6 +975,13 @@ break silently:
 - **The daily limit fades out at a track boundary, it does not cut off.**
 - **Statistics count measured playing time,** never wall-clock — a power loss
   must not read as listening.
+- **Nothing Home Assistant sends may start content.** The bridge carries on
+  what a card started; anything that reaches the broker would otherwise play
+  what it liked, past the usage windows.
+- **The discovery message is published as text,** not as a dict. `publish()`
+  stamps a timestamp into dict payloads, and Home Assistant rejects a
+  discovery payload carrying a root key it does not know — silently, from
+  the box's point of view.
 
 ## 10. Related Documents
 

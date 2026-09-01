@@ -197,6 +197,18 @@ export const SETTINGS_INDEX: SettingsGroupMeta[] = [
           'system.host_hostname',
         ],
       },
+      {
+        // Under "Network" rather than "Technical details": the question it
+        // answers is what else on the network may see the box, and someone
+        // looking for it is looking for their smart home, not for MQTT.
+        key: 'homeassistant',
+        titleKey: 'homeassistant.title',
+        searchKeys: [
+          'homeassistant.title',
+          'homeassistant.enabled',
+          'homeassistant.prefix',
+        ],
+      },
     ],
   },
   {
