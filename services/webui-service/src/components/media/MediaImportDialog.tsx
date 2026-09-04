@@ -26,6 +26,7 @@ import type { Track } from '@/types/api';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { formatTime } from '@/utils/formatTime';
 import { ResponsiveDialog } from '@/components/common/ResponsiveDialog';
+import { apiErrorCode } from '@/utils/apiError';
 
 const CONFIRM_CHECKBOX_ID = 'media-import-confirm';
 const CONFIRM_HINT_ID = 'media-import-confirm-hint';
@@ -76,12 +77,15 @@ interface MediaImportDialogProps {
   open: boolean;
   onClose: () => void;
   onSuccess: (track: Track) => void;
+  /** Pre-filled URL, e.g. a link handed over by the phone's share sheet. */
+  initialUrl?: string;
 }
 
 export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
   open,
   onClose,
   onSuccess,
+  initialUrl = '',
 }) => {
   const { t } = useTranslation('media');
   const { showError, showSuccess } = useToast();
@@ -122,12 +126,15 @@ export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
 
   // Re-opening the dialog always starts from an unconfirmed state – the parent
   // keeps this component mounted, so without this the previous confirmation
-  // would still be ticked.
+  // would still be ticked. A pre-filled URL is taken over at the same moment;
+  // the confirmation is deliberately *not* pre-ticked for it, because a shared
+  // link is exactly the case where nobody has read the notice yet.
   useEffect(() => {
     if (open) {
       setConfirmed(false);
+      if (initialUrl) setUrl(initialUrl);
     }
-  }, [open]);
+  }, [open, initialUrl]);
 
   const handleReset = useCallback(() => {
     stopPolling();
@@ -213,8 +220,14 @@ export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
       setEditTitle(info.title ?? '');
       setEditArtist(info.artist ?? '');
       setEditAlbum('');
-    } catch {
-      setPreviewError(t('media_import.preview_error'));
+    } catch (err) {
+      // A host outside media_import_allowed_domains is the one failure a user
+      // can do something about, so it says so instead of "could not check".
+      setPreviewError(
+        apiErrorCode(err) === 'domain_not_allowed'
+          ? t('media_import.domain_not_allowed')
+          : t('media_import.preview_error'),
+      );
     } finally {
       setValidating(false);
     }

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -87,6 +88,7 @@ export const MediaPage: React.FC = () => {
   const [recordOpen, setRecordOpen] = useState(false);
   const [remoteTrackOpen, setRemoteTrackOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [importUrl, setImportUrl] = useState('');
   const mediaDownloaderInstalled = useFeatureInstalled('media_downloader');
   const [streamOpen, setStreamOpen] = useState(false);
   const [podcastOpen, setPodcastOpen] = useState(false);
@@ -147,6 +149,21 @@ export const MediaPage: React.FC = () => {
   }, [t]);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  // A link handed over by the phone's share sheet (see ShareTargetPage): it
+  // arrives as ?import=<url> and opens the import dialog pre-filled. The
+  // parameter is removed again right away, so a reload - or a "back" out of
+  // the dialog - does not pop it open a second time.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const shared = searchParams.get('import');
+    if (!shared) return;
+    setImportUrl(shared);
+    setImportOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('import');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const handlePlaylistUpdated = (updated: Playlist) => {
     setPlaylists((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -532,10 +549,12 @@ export const MediaPage: React.FC = () => {
       {mediaDownloaderInstalled && (
         <MediaImportDialog
           open={importOpen}
-          onClose={() => setImportOpen(false)}
+          initialUrl={importUrl}
+          onClose={() => { setImportOpen(false); setImportUrl(''); }}
           onSuccess={(track) => {
             setTracks((prev) => [...prev, track]);
             setImportOpen(false);
+            setImportUrl('');
             showSuccess(t('tracks.imported'));
           }}
         />

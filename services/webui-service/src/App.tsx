@@ -49,6 +49,9 @@ const KioskPage = React.lazy(() =>
 const SetupWizardPage = React.lazy(() =>
   import('@/pages/SetupWizardPage').then((m) => ({ default: m.SetupWizardPage }))
 );
+const ShareTargetPage = React.lazy(() =>
+  import('@/pages/ShareTargetPage').then((m) => ({ default: m.ShareTargetPage }))
+);
 
 // ── Keep the audio config live ──────────────────────────────────────────────
 // The parent dashboard writes the min/max/default volume; the player page
@@ -279,6 +282,11 @@ const MainLayout: React.FC = () => {
                     </ProtectedRoute>
                   }
                 />
+                {/* Landing point of the phone's share sheet. Deliberately
+                    without ProtectedRoute: it only forwards to /media, and
+                    that route brings its own gate - asking for the password
+                    twice would gain nothing. */}
+                <Route path="/share" element={<ShareTargetPage />} />
                 {/* Deliberately without ProtectedRoute: the wizard sets the
                     password itself in step 2 and would otherwise lock itself
                     out in the middle of the flow. */}

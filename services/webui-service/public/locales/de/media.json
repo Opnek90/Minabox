@@ -256,7 +256,8 @@
     "stage_saving": "Track wird gespeichert",
     "eta": "noch {{time}}",
     "success": "\"{{title}}\" wurde erfolgreich importiert.",
-    "error": "Import fehlgeschlagen. Bitte prüfe die URL und versuche es erneut."
+    "error": "Import fehlgeschlagen. Bitte prüfe die URL und versuche es erneut.",
+    "domain_not_allowed": "Der Anbieter dieses Links steht nicht auf der Freigabeliste. Ein Erwachsener kann ihn unter Optionen → Medien → „Medien-Import: erlaubte Domains“ ergänzen."
   },
   "streams": {
     "no_streams": "Keine Streams",
@@ -322,5 +323,11 @@
     "deleted": "Podcast gelöscht",
     "delete_error": "Podcast konnte nicht gelöscht werden",
     "create_error": "Podcast konnte nicht hinzugefügt werden"
+  },
+  "share": {
+    "title": "Geteilter Link",
+    "no_url": "In der Freigabe war kein Weblink enthalten, der sich importieren lässt.",
+    "downloader_missing": "Der Import über eine URL ist auf dieser Box nicht installiert.",
+    "to_media": "Zur Mediathek"
   }
 }

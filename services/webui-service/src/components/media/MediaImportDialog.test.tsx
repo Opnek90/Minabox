@@ -202,6 +202,38 @@ describe('MediaImportDialog - confirmation of lawful use', () => {
     expect(screen.getByText(`1.2 MB/s · ${text('media_import.eta')}`)).toBeInTheDocument();
   });
 
+  it('takes over a pre-filled URL but leaves the confirmation untouched', async () => {
+    const { rerender } = render(
+      <MediaImportDialog open={false} onClose={vi.fn()} onSuccess={vi.fn()} initialUrl="https://bandcamp.com/track/1" />,
+    );
+    rerender(
+      <MediaImportDialog open onClose={vi.fn()} onSuccess={vi.fn()} initialUrl="https://bandcamp.com/track/1" />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(text('media_import.url_label'))).toHaveValue(
+        'https://bandcamp.com/track/1',
+      ),
+    );
+    // A shared link is exactly the case where nobody has read the notice yet.
+    expect(confirmCheckbox()).not.toBeChecked();
+    expect(checkButton()).toBeDisabled();
+  });
+
+  it('names the allow-list when the backend rejects the host', async () => {
+    const user = userEvent.setup();
+    validateUrl.mockRejectedValue({ response: { data: { code: 'domain_not_allowed' } } });
+    renderDialog();
+
+    await user.type(screen.getByLabelText(text('media_import.url_label')), 'https://example.org/media');
+    await user.click(confirmCheckbox());
+    await user.click(checkButton());
+
+    await waitFor(() =>
+      expect(screen.getByText(text('media_import.domain_not_allowed'))).toBeInTheDocument(),
+    );
+  });
+
   it('links the checkbox to the help text while not confirmed', async () => {
     const user = userEvent.setup();
     renderDialog();

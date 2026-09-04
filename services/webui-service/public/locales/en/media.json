@@ -256,7 +256,8 @@
     "stage_saving": "Saving track",
     "eta": "{{time}} left",
     "success": "\"{{title}}\" imported successfully.",
-    "error": "Import failed. Please check the URL and try again."
+    "error": "Import failed. Please check the URL and try again.",
+    "domain_not_allowed": "This link's host is not on the allowed list. An adult can add it under Options → Media → “Media import: allowed domains”."
   },
   "streams": {
     "no_streams": "No streams",
@@ -322,5 +323,11 @@
     "deleted": "Podcast deleted",
     "delete_error": "Could not delete podcast",
     "create_error": "Could not add podcast"
+  },
+  "share": {
+    "title": "Shared link",
+    "no_url": "The share contained no web link that could be imported.",
+    "downloader_missing": "Importing from a URL is not installed on this box.",
+    "to_media": "To the media library"
   }
 }

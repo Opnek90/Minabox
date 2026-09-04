@@ -32,6 +32,35 @@ export default defineConfig({
           { src: '/icons/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Puts the box into the phone's share sheet: a link shared from a
+        // podcast app or the browser lands on /share, which hands it to the
+        // import dialog (see src/pages/ShareTargetPage.tsx). GET rather than
+        // POST because a URL is all we take - a POST target would have to be
+        // answered by the service worker instead of the SPA router.
+        // Only effective once the app is installed to the home screen and
+        // served from a trusted origin (HTTPS, or localhost while developing).
+        share_target: {
+          action: '/share',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
+        // Long-press on the home screen icon. The manifest is generated at
+        // build time and therefore cannot be translated - English, like the
+        // app name above.
+        shortcuts: [
+          {
+            name: 'Player',
+            short_name: 'Player',
+            url: '/player',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'RFID Tags',
+            short_name: 'Tags',
+            url: '/rfid',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
       }
     }),
     // nginx.conf serves these pre-built .gz files directly via gzip_static
