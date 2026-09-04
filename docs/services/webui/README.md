@@ -97,7 +97,7 @@ retry, the 401 handling and the debug-buffer recording for free.
 | HTTP | Axios, `baseURL: /api/v1`, `withCredentials` | session cookie, no token handling in the app |
 | Realtime | native `WebSocket` at `/ws` | exponential reconnect, 1 s → 30 s |
 | i18n | i18next + `i18next-http-backend` | 7 namespaces fetched at runtime from `/locales/` |
-| PWA | `vite-plugin-pwa` (`autoUpdate`) | manifest, icons, precached shell |
+| PWA | `vite-plugin-pwa` (`autoUpdate`) | manifest, icons, precached shell, share target (4.2) |
 | Compression | `vite-plugin-compression` → `gzip_static` | pre-built `.gz`, so the Pi does not compress per request |
 | Web server | Nginx (`alpine-slim`) | SPA fallback, reverse proxy, caching, security headers |
 | Tests | Vitest + Testing Library | regression pins, not coverage |
@@ -240,6 +240,7 @@ settings.
 | `/dashboard` | `DashboardPage` | parent view: overview, rules, statistics, scan history |
 | `/admin` | `AdminPage` | settings, grouped and searchable |
 | `/setup` | `SetupWizardPage` | first-run wizard. Deliberately **not** behind `ProtectedRoute` |
+| `/share` | `ShareTargetPage` | landing point of the phone's share sheet; forwards to `/media?import=…`. See 4.2 |
 | `/kiosk` | `KioskPage` | full-screen player, outside the main layout and outside `CapabilitiesProvider` |
 
 Everything else redirects to `/player`, including `/rfid` when no reader is
@@ -316,7 +317,35 @@ hang off an optional component carry `requiresFeature` in `settingsIndex.ts`
 and disappear — along with a group that becomes empty — when
 `GET /system/capabilities` says the component is not installed.
 
-### 4.2 The API layer
+### 4.2 Share target and home-screen shortcuts
+
+The PWA manifest (`vite.config.ts`) declares a `share_target`, which puts the
+box into the phone's share sheet: a link shared from a podcast app, a video app
+or the browser opens the WebUI at `/share`. Alongside it, two `shortcuts` —
+player and RFID tags — hang off a long press on the home-screen icon.
+
+Both only exist once the app is **installed to the home screen** and served
+from a trusted origin (HTTPS, or `localhost` while developing). On a box
+reached over plain HTTP in the local network, the browser ignores the manifest
+entries; nothing breaks, the share sheet simply does not offer the box.
+
+`ShareTargetPage` does one job: pull the link out of the share and forward it
+to `/media?import=<url>`, where `MediaPage` opens the import dialog pre-filled.
+Which of `url`, `text` or `title` carries the link is up to the sharing app —
+`utils/sharedUrl.ts` searches all three, because most Android apps put
+"title + link" into `text` rather than filling `url`. A share without an
+http(s) link, or a box without `media-downloader-service`, stops on `/share`
+with a plain explanation instead of a dialog that cannot do anything.
+
+Nothing is remembered across a login: `/media` shows the password dialog *in
+place*, with the query parameter still in the address bar, so the pending URL
+survives by itself. `MediaPage` strips `?import=` right after reading it, so a
+reload does not pop the dialog open a second time. Whether the link may be
+imported at all is still decided in the backend against
+`media_import_allowed_domains` — a rejected host now says so by name instead of
+"could not check URL".
+
+### 4.3 The API layer
 
 `api/client.ts` is a single Axios instance with `baseURL: /api/v1`,
 `withCredentials: true` and a 15-second default timeout. Two interceptors do the
