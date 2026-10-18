@@ -113,6 +113,9 @@ class PlayingView:
     # Which of the three sleep phases to draw. Only read while paused; the
     # caller advances it, so this stays a pure view.
     sleep_phase: int = 0
+    dance_phase: int = 0
+    calm: bool = False
+    outfit: str | None = None
 
     @property
     def fraction(self) -> float:
@@ -184,7 +187,12 @@ def _render_paused(view: PlayingView) -> Any:
     group = PAUSED_SLEEPER_SIZE + PAUSED_Z_GAP + SLEEP_ZS_WIDTH
     left = max(2, (WIDTH - group) // 2)
     knuffel.draw(
-        draw, left, PAUSED_SLEEPER_TOP, PAUSED_SLEEPER_SIZE, knuffel.ASLEEP
+        draw,
+        left,
+        PAUSED_SLEEPER_TOP,
+        PAUSED_SLEEPER_SIZE,
+        knuffel.ASLEEP,
+        outfit=view.outfit,
     )
     sleep_zs(
         draw,
@@ -212,8 +220,16 @@ def _walk(draw: Any, view: PlayingView) -> None:
     draw.line([(join, WALK_LINE_Y), (WALK_X1, WALK_LINE_Y)], fill=1, width=1)
     draw.rectangle([WALK_X0, WALK_LINE_Y - 2, join, WALK_LINE_Y + 2], fill=1)
 
-    mood = knuffel.WAVE_UP if view.arriving else knuffel.AWAKE
-    knuffel.draw(draw, kx, WALK_LINE_Y - WALK_KNUFFEL, WALK_KNUFFEL, mood)
+    if view.arriving:
+        mood = knuffel.WAVE_UP
+    elif view.calm:
+        mood = knuffel.AWAKE
+    else:
+        step = view.dance_phase if view.dance_phase else (kx // 3)
+        mood = knuffel.DANCE_LEFT if step % 2 == 0 else knuffel.DANCE_RIGHT
+    knuffel.draw(
+        draw, kx, WALK_LINE_Y - WALK_KNUFFEL, WALK_KNUFFEL, mood, outfit=view.outfit
+    )
 
 
 def render(view: PlayingView) -> Any:

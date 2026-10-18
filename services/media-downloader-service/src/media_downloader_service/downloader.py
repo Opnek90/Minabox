@@ -192,6 +192,9 @@ class MediaDownloader:
                 {"key": "EmbedThumbnail"},
                 {"key": "FFmpegMetadata"},
             ],
+            "postprocessor_args": {
+                "extractaudio": ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"],
+            },
             "outtmpl": str(output_dir / "audio.%(ext)s"),
             "writethumbnail": True,
             "quiet": True,
@@ -309,3 +312,37 @@ class MediaDownloader:
         except Exception as exc:  # noqa: BLE001
             logger.warning("thumbnail_embed_failed", path=str(mp3_path), error=str(exc))
             return False
+
+
+def normalize_audio_file(file_path: Path) -> bool:
+    """Normalize *file_path* in-place to EBU R128 (-16 LUFS) via ffmpeg."""
+    import subprocess
+
+    if not file_path.is_file():
+        return False
+    suffix = file_path.suffix or ".mp3"
+    tmp_path = file_path.with_name(f"{file_path.stem}.norm{suffix}")
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(file_path),
+        "-af",
+        "loudnorm=I=-16:TP=-1.5:LRA=11",
+        str(tmp_path),
+    ]
+    try:
+        subprocess.run(cmd, check=True, timeout=180, capture_output=True)
+        if tmp_path.is_file() and tmp_path.stat().st_size > 0:
+            tmp_path.replace(file_path)
+            logger.info("audio_file_normalized", path=str(file_path))
+            return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("audio_file_normalize_failed", path=str(file_path), error=str(exc))
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return False

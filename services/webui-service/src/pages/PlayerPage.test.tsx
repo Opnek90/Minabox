@@ -66,6 +66,10 @@ vi.mock('@/api/audio', () => ({
     setShuffle: vi.fn(),
     getHardwareLock: vi.fn(() => Promise.resolve({ locked: false })),
     setHardwareLock: vi.fn((locked: boolean) => Promise.resolve({ locked })),
+    getAmbient: vi.fn(() => Promise.resolve({ active: null, sounds: [] })),
+    playAmbient: vi.fn(() => Promise.resolve({ status: 'ok', active: 'rain' })),
+    sendIntercom: vi.fn(() => Promise.resolve({ status: 'ok', chime_played: true })),
+    sendIntercomVoice: vi.fn(() => Promise.resolve({ status: 'ok', chime_played: true, voice_played: true })),
   },
 }));
 

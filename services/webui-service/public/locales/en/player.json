@@ -70,5 +70,33 @@
     "locked_tooltip": "Box inputs locked – tap to unlock",
     "unlocked_tooltip": "Remote control mode: lock box buttons & figures",
     "active_badge": "Box locked"
+  },
+  "ambient": {
+    "title": "Soundscapes & Sleep Sounds",
+    "rain": "Gentle Rain",
+    "waves": "Ocean Waves",
+    "white_noise": "Slumber Noise",
+    "birds": "Morning Chimes",
+    "duration_label": "Duration (min)",
+    "started": "Soundscape started",
+    "error": "Could not start soundscape"
+  },
+  "intercom": {
+    "title": "Live Intercom to Box",
+    "tooltip": "Send intercom announcement or chime to box",
+    "presets_label": "Quick announcements (with chime)",
+    "preset_dinner": "🍝 Dinner is ready!",
+    "preset_come_here": "👋 Please come here!",
+    "preset_five_minutes": "⏱️ Five more minutes!",
+    "preset_bedtime": "🪥 Time for bed & brushing teeth!",
+    "chime_only": "🔔 Play chime only",
+    "custom_label": "Custom text (spoken)",
+    "custom_placeholder": "e.g. Grandma is on the phone…",
+    "send_text": "Speak",
+    "voice_label": "Or record your own voice live",
+    "record_start": "Start microphone",
+    "record_stop": "Send recording",
+    "sent_success": "Announcement sent",
+    "error": "Announcement failed"
   }
 }

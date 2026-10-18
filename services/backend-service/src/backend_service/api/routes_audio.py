@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import httpx
 import structlog
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, UploadFile, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -714,3 +714,181 @@ async def play_test_tone(body: TestToneRequest | None = None) -> dict:
     except Exception as e:
         logger.warning("audio_service_test_tone_failed", error=str(e))
         raise ApiError(status_code=503, code="audio_service_unavailable", detail="Audio service unavailable") from e
+
+
+class AmbientPlayRequest(BaseModel):
+    sound: str = Field(..., description="rain | waves | white_noise | birds | stop")
+    duration_minutes: int | None = Field(default=30, ge=0, le=240)
+
+
+INTERCOM_PRESETS: dict[str, dict[str, str]] = {
+    "dinner": {
+        "de": "Das Essen ist fertig! Bitte komm an den Tisch.",
+        "en": "Dinner is ready! Please come to the table.",
+    },
+    "come_here": {
+        "de": "Komm bitte kurz zu Mama und Papa!",
+        "en": "Please come here for a moment!",
+    },
+    "five_minutes": {
+        "de": "Noch fünf Minuten, dann ist Schluss für heute.",
+        "en": "Five more minutes, then we are done for today.",
+    },
+    "bedtime": {
+        "de": "Es ist Zeit fürs Bett und zum Zähneputzen!",
+        "en": "It is time for bed and brushing teeth!",
+    },
+}
+
+
+class IntercomRequest(BaseModel):
+    text: str | None = Field(default=None, max_length=240)
+    preset: str | None = Field(default=None)
+    chime_only: bool = Field(default=False)
+
+
+@router.get("/ambient")
+async def get_ambient_sounds() -> dict:
+    """Return available built-in ambient soundscapes and currently active sound."""
+    from backend_service.core.ambient_sounds import AMBIENT_SOUNDS
+
+    current_tid = ""
+    if _mqtt_handlers:
+        current_tid = str(_mqtt_handlers.last_audio_status.get("track_id") or "")
+    active = (
+        current_tid.split("-", 1)[1]
+        if current_tid.startswith("ambient-")
+        else None
+    )
+    return {
+        "active": active,
+        "sounds": list(AMBIENT_SOUNDS.values()),
+    }
+
+
+@router.post("/ambient")
+async def play_ambient_sound(command: AmbientPlayRequest) -> dict:
+    """Start or stop a built-in ambient soundscape (#7)."""
+    from backend_service.core.alarm_clock import start_ambient_playback
+    from backend_service.core.ambient_sounds import AMBIENT_SOUNDS
+
+    if not _mqtt_client:
+        raise ApiError(
+            status_code=500,
+            code="mqtt_not_initialized",
+            detail="MQTT client not initialized",
+        )
+    if command.sound == "stop":
+        if _mqtt_handlers:
+            _mqtt_handlers.mark_deliberate_stop()
+            _mqtt_handlers.playback_intent_active = False
+        await _mqtt_client.publish_audio_command("stop", {})
+        return {"status": "ok", "active": None}
+
+    if command.sound not in AMBIENT_SOUNDS:
+        raise ApiError(
+            status_code=400,
+            code="invalid_ambient_sound",
+            detail=f"Unknown ambient sound: {command.sound}",
+        )
+    info = await start_ambient_playback(
+        _mqtt_client,
+        _mqtt_handlers,
+        command.sound,
+        duration_minutes=command.duration_minutes,
+    )
+    return {"status": "ok", "active": command.sound, **info}
+
+
+async def _play_chime_then_clip(clip_path: str | None) -> None:
+    """Play the two-tone intercom chime and then optional spoken clip via announce."""
+    from backend_service.core import announcements
+    from backend_service.core.ambient_sounds import ensure_intercom_chime_wav
+
+    if not _mqtt_client:
+        return
+    settings = announcements.read_settings()
+    chime_path = str(ensure_intercom_chime_wav())
+    await _mqtt_client.publish_audio_command(
+        "announce",
+        {
+            "source_uri": chime_path,
+            "duck_percent": 25,
+            "volume_percent": max(75, settings.volume_percent),
+        },
+    )
+    if clip_path:
+        await asyncio.sleep(1.15)
+        await _mqtt_client.publish_audio_command(
+            "announce",
+            {
+                "source_uri": clip_path,
+                "duck_percent": 20,
+                "volume_percent": max(85, settings.volume_percent),
+            },
+        )
+
+
+@router.post("/intercom")
+async def send_intercom(command: IntercomRequest) -> dict:
+    """Play a chime and optional spoken message over current playback (#18)."""
+    from backend_service.core import announcements
+
+    if not _mqtt_client:
+        raise ApiError(
+            status_code=500,
+            code="mqtt_not_initialized",
+            detail="MQTT client not initialized",
+        )
+    settings = announcements.read_settings()
+    spoken_text: str | None = None
+    if not command.chime_only:
+        if command.preset and command.preset in INTERCOM_PRESETS:
+            preset_map = INTERCOM_PRESETS[command.preset]
+            spoken_text = preset_map.get(settings.language) or preset_map["de"]
+        elif command.text and command.text.strip():
+            spoken_text = command.text.strip()
+
+    clip_path: str | None = None
+    if spoken_text:
+        clip_path = await announcements._clip_path(spoken_text, settings.language)
+
+    asyncio.create_task(_play_chime_then_clip(clip_path))
+    logger.info(
+        "api_intercom_triggered",
+        preset=command.preset,
+        has_text=bool(spoken_text),
+        tts_synthesized=bool(clip_path),
+    )
+    return {
+        "status": "ok",
+        "chime_played": True,
+        "tts_spoken": bool(clip_path),
+        "text": spoken_text,
+    }
+
+
+@router.post("/intercom-voice")
+async def send_intercom_voice(file: UploadFile = File(...)) -> dict:
+    """Play the intercom chime followed by a live voice clip recorded on the phone (#18)."""
+    from backend_service.core.ambient_sounds import (
+        _ambient_dir,
+        normalize_uploaded_audio,
+    )
+    from backend_service.core.uploads import copy_upload_limited
+
+    if not _mqtt_client:
+        raise ApiError(
+            status_code=500,
+            code="mqtt_not_initialized",
+            detail="MQTT client not initialized",
+        )
+    ext = Path(file.filename).suffix if file.filename else ".webm"
+    if ext.lower() not in (".webm", ".ogg", ".mp3", ".wav", ".m4a", ".mp4"):
+        ext = ".webm"
+    target = _ambient_dir() / f"intercom_voice{ext}"
+    await asyncio.to_thread(copy_upload_limited, file.file, target, 10 * 1024 * 1024)
+    await normalize_uploaded_audio(target)
+    asyncio.create_task(_play_chime_then_clip(str(target)))
+    logger.info("api_intercom_voice_triggered", path=str(target))
+    return {"status": "ok", "chime_played": True, "voice_played": True}

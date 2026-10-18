@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Box, FormControlLabel, Slider, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, FormControlLabel, MenuItem, Slider, Switch, TextField, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/contexts/ToastContext';
@@ -81,6 +81,17 @@ export const ChildSettingsForm: React.FC = () => {
         bedtime_fade_duration_minutes: general.bedtime_fade_duration_minutes,
         bedtime_fade_interval_seconds: general.bedtime_fade_interval_seconds,
         bedtime_fade_step_percent: general.bedtime_fade_step_percent,
+        child_birthday: general.child_birthday ?? '',
+        sleep_trainer_enabled: general.sleep_trainer_enabled ?? false,
+        sleep_trainer_wake_time: general.sleep_trainer_wake_time ?? '07:00',
+        alarm_enabled: general.alarm_enabled ?? false,
+        alarm_time: general.alarm_time ?? '07:00',
+        alarm_sound: general.alarm_sound ?? 'birds',
+        alarm_volume: general.alarm_volume ?? 30,
+        alarm_fade_in_minutes: general.alarm_fade_in_minutes ?? 3,
+        ambient_after_sleep_sound: general.ambient_after_sleep_sound ?? 'none',
+        ambient_after_sleep_minutes: general.ambient_after_sleep_minutes ?? 15,
+        normalize_audio_uploads: general.normalize_audio_uploads ?? true,
       });
       await configApi.updateAudio({
         min_volume: audioConfig.min_volume,
@@ -307,6 +318,189 @@ export const ChildSettingsForm: React.FC = () => {
               />
             </Box>
           )}
+        </Box>
+      </SettingsSection>
+
+
+      <SettingsSection
+        title={tCommon('dashboard.creative.sleep_trainer_title')}
+        help={tCommon('dashboard.creative.sleep_trainer_hint')}
+      >
+        <Box display="flex" flexDirection="column" gap={2}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={general.sleep_trainer_enabled ?? false}
+                onChange={(e) =>
+                  setGeneral((p) => (p ? { ...p, sleep_trainer_enabled: e.target.checked } : p))
+                }
+              />
+            }
+            label={tCommon('dashboard.creative.sleep_trainer_enabled')}
+          />
+          {(general.sleep_trainer_enabled ?? false) && (
+            <TextField
+              size="small"
+              type="time"
+              label={tCommon('dashboard.creative.sleep_trainer_wake_time')}
+              value={general.sleep_trainer_wake_time ?? '07:00'}
+              onChange={(e) =>
+                setGeneral((p) => (p ? { ...p, sleep_trainer_wake_time: e.target.value } : p))
+              }
+              sx={{ maxWidth: 220 }}
+            />
+          )}
+          <FormControlLabel
+            control={
+              <Switch
+                checked={general.alarm_enabled ?? false}
+                onChange={(e) =>
+                  setGeneral((p) => (p ? { ...p, alarm_enabled: e.target.checked } : p))
+                }
+              />
+            }
+            label={tCommon('dashboard.creative.alarm_enabled')}
+          />
+          {(general.alarm_enabled ?? false) && (
+            <Box display="flex" gap={2} flexWrap="wrap">
+              <TextField
+                size="small"
+                type="time"
+                label={tCommon('dashboard.creative.alarm_time')}
+                value={general.alarm_time ?? '07:00'}
+                onChange={(e) =>
+                  setGeneral((p) => (p ? { ...p, alarm_time: e.target.value } : p))
+                }
+                sx={{ minWidth: 140 }}
+              />
+              <TextField
+                select
+                size="small"
+                label={tCommon('dashboard.creative.alarm_sound')}
+                value={general.alarm_sound ?? 'birds'}
+                onChange={(e) =>
+                  setGeneral((p) =>
+                    p
+                      ? {
+                          ...p,
+                          alarm_sound: e.target.value as 'birds' | 'rain' | 'waves',
+                        }
+                      : p
+                  )
+                }
+                sx={{ minWidth: 180 }}
+              >
+                <MenuItem value="birds">{tCommon('dashboard.creative.alarm_sound_birds')}</MenuItem>
+                <MenuItem value="rain">{tCommon('dashboard.creative.alarm_sound_rain')}</MenuItem>
+                <MenuItem value="waves">{tCommon('dashboard.creative.alarm_sound_waves')}</MenuItem>
+              </TextField>
+              <TextField
+                size="small"
+                type="number"
+                label={tCommon('dashboard.creative.alarm_volume')}
+                value={general.alarm_volume ?? 30}
+                onChange={(e) =>
+                  setGeneral((p) =>
+                    p ? { ...p, alarm_volume: Math.max(5, Math.min(100, parseInt(e.target.value, 10) || 30)) } : p
+                  )
+                }
+                inputProps={{ min: 5, max: 100 }}
+                sx={{ width: 150 }}
+              />
+              <TextField
+                size="small"
+                type="number"
+                label={tCommon('dashboard.creative.alarm_fade_minutes')}
+                value={general.alarm_fade_in_minutes ?? 3}
+                onChange={(e) =>
+                  setGeneral((p) =>
+                    p ? { ...p, alarm_fade_in_minutes: Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 3)) } : p
+                  )
+                }
+                inputProps={{ min: 1, max: 30 }}
+                sx={{ width: 170 }}
+              />
+            </Box>
+          )}
+        </Box>
+      </SettingsSection>
+
+      <SettingsSection
+        title={tCommon('dashboard.creative.ambient_after_sleep_title')}
+        help={tCommon('dashboard.creative.ambient_after_sleep_hint')}
+      >
+        <Box display="flex" gap={2} flexWrap="wrap" alignItems="center">
+          <TextField
+            select
+            size="small"
+            label={tCommon('dashboard.creative.ambient_after_sleep_sound')}
+            value={general.ambient_after_sleep_sound ?? 'none'}
+            onChange={(e) =>
+              setGeneral((p) =>
+                p
+                  ? {
+                      ...p,
+                      ambient_after_sleep_sound: e.target.value as 'none' | 'rain' | 'waves' | 'white_noise',
+                    }
+                  : p
+              )
+            }
+            sx={{ minWidth: 220 }}
+          >
+            <MenuItem value="none">{tCommon('dashboard.creative.ambient_none')}</MenuItem>
+            <MenuItem value="rain">{tCommon('dashboard.creative.ambient_rain')}</MenuItem>
+            <MenuItem value="waves">{tCommon('dashboard.creative.ambient_waves')}</MenuItem>
+            <MenuItem value="white_noise">{tCommon('dashboard.creative.ambient_white_noise')}</MenuItem>
+          </TextField>
+          {(general.ambient_after_sleep_sound ?? 'none') !== 'none' && (
+            <TextField
+              size="small"
+              type="number"
+              label={tCommon('dashboard.creative.ambient_after_sleep_minutes')}
+              value={general.ambient_after_sleep_minutes ?? 15}
+              onChange={(e) =>
+                setGeneral((p) =>
+                  p
+                    ? {
+                        ...p,
+                        ambient_after_sleep_minutes: Math.max(5, Math.min(120, parseInt(e.target.value, 10) || 15)),
+                      }
+                    : p
+                )
+              }
+              inputProps={{ min: 5, max: 120 }}
+              sx={{ width: 170 }}
+            />
+          )}
+        </Box>
+      </SettingsSection>
+
+      <SettingsSection
+        title={tCommon('dashboard.creative.knuffel_and_audio_title')}
+        help={tCommon('dashboard.creative.knuffel_and_audio_hint')}
+      >
+        <Box display="flex" flexDirection="column" gap={2}>
+          <TextField
+            size="small"
+            label={tCommon('dashboard.creative.child_birthday')}
+            placeholder="05-14"
+            value={general.child_birthday ?? ''}
+            onChange={(e) =>
+              setGeneral((p) => (p ? { ...p, child_birthday: e.target.value } : p))
+            }
+            sx={{ maxWidth: 280 }}
+          />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={general.normalize_audio_uploads ?? true}
+                onChange={(e) =>
+                  setGeneral((p) => (p ? { ...p, normalize_audio_uploads: e.target.checked } : p))
+                }
+              />
+            }
+            label={tCommon('dashboard.creative.normalize_audio_uploads')}
+          />
         </Box>
       </SettingsSection>
 

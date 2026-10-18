@@ -56,3 +56,7 @@ class ProgressResponse(BaseModel):
     percent: float | None = None
     speed_bytes_per_sec: float | None = None
     eta_seconds: int | None = None
+
+
+class NormalizeRequest(BaseModel):
+    file_path: str

@@ -8,6 +8,7 @@ import {
   Collapse,
   Divider,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Fade,
@@ -26,8 +27,11 @@ import {
 } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import CampaignIcon from '@mui/icons-material/Campaign';
 import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
+import MicIcon from '@mui/icons-material/Mic';
+import SpaIcon from '@mui/icons-material/Spa';
 import RepeatIcon from '@mui/icons-material/Repeat';
 import ShuffleIcon from '@mui/icons-material/Shuffle';
 import { useHardwareLock } from '@/hooks/useHardwareLock';
@@ -126,7 +130,7 @@ const BUTTON_ACTION_KEYS = new Set([
 
 export const PlayerPage: React.FC = () => {
   const { t } = useTranslation('player');
-  const { showError } = useToast();
+  const { showError, showSuccess } = useToast();
   const isSmall = useLayout().isMobile;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -148,6 +152,11 @@ export const PlayerPage: React.FC = () => {
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [outputDialogOpen, setOutputDialogOpen] = useState(false);
+  const [intercomDialogOpen, setIntercomDialogOpen] = useState(false);
+  const [intercomText, setIntercomText] = useState('');
+  const [ambientDialogOpen, setAmbientDialogOpen] = useState(false);
+  const [ambientDuration, setAmbientDuration] = useState<number>(30);
+  const voiceInputRef = useRef<HTMLInputElement>(null);
 
   const [buttonFeedback, setButtonFeedback] = useState<string | null>(null);
   const buttonFeedbackTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -299,6 +308,44 @@ export const PlayerPage: React.FC = () => {
       );
     }
   });
+
+  const handleSendIntercom = async (payload: {
+    preset?: 'dinner' | 'come_here' | 'five_minutes' | 'bedtime';
+    text?: string;
+    chime_only?: boolean;
+  }) => {
+    try {
+      await audioApi.sendIntercom(payload);
+      showSuccess(t('intercom.sent_success'));
+      if (payload.text) setIntercomText('');
+      setIntercomDialogOpen(false);
+    } catch {
+      showError(t('intercom.error'));
+    }
+  };
+
+  const handleIntercomVoiceFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      await audioApi.sendIntercomVoice(file, file.name);
+      showSuccess(t('intercom.sent_success'));
+      setIntercomDialogOpen(false);
+    } catch {
+      showError(t('intercom.error'));
+    }
+  };
+
+  const handleStartAmbient = async (sound: 'rain' | 'waves' | 'white_noise' | 'birds') => {
+    try {
+      await audioApi.playAmbient(sound, ambientDuration);
+      showSuccess(t('ambient.started'));
+      setAmbientDialogOpen(false);
+    } catch {
+      showError(t('ambient.error'));
+    }
+  };
 
   const handleStartSleepTimer = (minutes: number) => {
     setSleepAnchor(null);
@@ -495,6 +542,28 @@ export const PlayerPage: React.FC = () => {
                   deleteIcon={<CancelIcon />}
                 />
               )}
+              <Tooltip title={t('intercom.tooltip')}>
+                <span>
+                  <ActionButton
+                    actionType="icon"
+                    aria-label={t('intercom.tooltip')}
+                    onClick={() => setIntercomDialogOpen(true)}
+                  >
+                    <CampaignIcon fontSize="small" />
+                  </ActionButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={t('ambient.title')}>
+                <span>
+                  <ActionButton
+                    actionType="icon"
+                    aria-label={t('ambient.title')}
+                    onClick={() => setAmbientDialogOpen(true)}
+                  >
+                    <SpaIcon fontSize="small" />
+                  </ActionButton>
+                </span>
+              </Tooltip>
               <Tooltip title={t('more_options')}>
                 <span>
                   <ActionButton
@@ -530,6 +599,14 @@ export const PlayerPage: React.FC = () => {
                 <ListItemText>{t('sleep_timer.title')}</ListItemText>
               </MenuItem>
             )}
+            <MenuItem onClick={() => { setMoreMenuOpen(false); setAmbientDialogOpen(true); }}>
+              <ListItemIcon><SpaIcon fontSize="small" /></ListItemIcon>
+              <ListItemText>{t('ambient.title')}</ListItemText>
+            </MenuItem>
+            <MenuItem onClick={() => { setMoreMenuOpen(false); setIntercomDialogOpen(true); }}>
+              <ListItemIcon><CampaignIcon fontSize="small" /></ListItemIcon>
+              <ListItemText>{t('intercom.title')}</ListItemText>
+            </MenuItem>
             <MenuItem onClick={() => { setMoreMenuOpen(false); setOutputDialogOpen(true); }}>
               <ListItemIcon><SpeakerIcon fontSize="small" /></ListItemIcon>
               <ListItemText>{t('player.output_device')}</ListItemText>
@@ -628,6 +705,113 @@ export const PlayerPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+
+      {/* Ambient soundscapes dialog (#7) */}
+      <Dialog open={ambientDialogOpen} onClose={() => setAmbientDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t('ambient.title')}</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: '8px !important' }}>
+          <TextField
+            type="number"
+            size="small"
+            label={t('ambient.duration_label')}
+            value={ambientDuration}
+            onChange={(e) => setAmbientDuration(Math.max(5, Math.min(240, parseInt(e.target.value, 10) || 30)))}
+            inputProps={{ min: 5, max: 240 }}
+          />
+          <Box display="grid" gridTemplateColumns="1fr 1fr" gap={1}>
+            {(['rain', 'waves', 'white_noise', 'birds'] as const).map((snd) => (
+              <ActionButton
+                key={snd}
+                actionType="secondary"
+                onClick={() => void handleStartAmbient(snd)}
+              >
+                {t(`ambient.${snd}`)}
+              </ActionButton>
+            ))}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <ActionButton actionType="secondary" onClick={() => setAmbientDialogOpen(false)}>
+            {t('actions.close', { ns: 'common' })}
+          </ActionButton>
+        </DialogActions>
+      </Dialog>
+
+      {/* Live Intercom dialog (#18) */}
+      <Dialog open={intercomDialogOpen} onClose={() => setIntercomDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t('intercom.title')}</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Typography variant="caption" color="text.secondary">
+              {t('intercom.presets_label')}
+            </Typography>
+            <ActionButton actionType="secondary" onClick={() => void handleSendIntercom({ preset: 'dinner' })}>
+              {t('intercom.preset_dinner')}
+            </ActionButton>
+            <ActionButton actionType="secondary" onClick={() => void handleSendIntercom({ preset: 'come_here' })}>
+              {t('intercom.preset_come_here')}
+            </ActionButton>
+            <ActionButton actionType="secondary" onClick={() => void handleSendIntercom({ preset: 'five_minutes' })}>
+              {t('intercom.preset_five_minutes')}
+            </ActionButton>
+            <ActionButton actionType="secondary" onClick={() => void handleSendIntercom({ preset: 'bedtime' })}>
+              {t('intercom.preset_bedtime')}
+            </ActionButton>
+            <ActionButton actionType="secondary" onClick={() => void handleSendIntercom({ chime_only: true })}>
+              {t('intercom.chime_only')}
+            </ActionButton>
+          </Box>
+          <Divider />
+          <Box
+            component="form"
+            onSubmit={(e: React.FormEvent) => {
+              e.preventDefault();
+              if (intercomText.trim()) void handleSendIntercom({ text: intercomText.trim() });
+            }}
+            display="flex"
+            gap={1}
+          >
+            <TextField
+              size="small"
+              fullWidth
+              label={t('intercom.custom_label')}
+              placeholder={t('intercom.custom_placeholder')}
+              value={intercomText}
+              onChange={(e) => setIntercomText(e.target.value)}
+            />
+            <ActionButton actionType="primary" type="submit" disabled={!intercomText.trim()}>
+              {t('intercom.send_text')}
+            </ActionButton>
+          </Box>
+          <Divider />
+          <Box display="flex" flexDirection="column" gap={1}>
+            <Typography variant="caption" color="text.secondary">
+              {t('intercom.voice_label')}
+            </Typography>
+            <input
+              ref={voiceInputRef}
+              type="file"
+              accept="audio/*"
+              capture="user"
+              style={{ display: 'none' }}
+              onChange={(e) => void handleIntercomVoiceFile(e)}
+            />
+            <ActionButton
+              actionType="primary"
+              startIcon={<MicIcon />}
+              onClick={() => voiceInputRef.current?.click()}
+            >
+              {t('intercom.record_start')}
+            </ActionButton>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <ActionButton actionType="secondary" onClick={() => setIntercomDialogOpen(false)}>
+            {t('actions.close', { ns: 'common' })}
+          </ActionButton>
+        </DialogActions>
+      </Dialog>
 
       {/* Output device dialog (moved out of the main card, see B2) */}
       <Dialog open={outputDialogOpen} onClose={() => setOutputDialogOpen(false)} maxWidth="xs" fullWidth>

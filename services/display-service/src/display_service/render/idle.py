@@ -25,8 +25,9 @@ MARK_DRAWERS = {
     "sleep_timer": marks.sleep_timer,
     "no_internet": marks.no_internet,
     "locked": marks.locked,
+    "sun": marks.sun,
 }
-MARK_ORDER = ("error", "no_internet", "locked", "sleep_timer")
+MARK_ORDER = ("error", "no_internet", "locked", "sun", "sleep_timer")
 MARK_TOP = 2
 
 
@@ -37,10 +38,12 @@ def strip_width(names: tuple[str, ...]) -> int:
     return len(names) * (marks.SIZE + marks.GAP) + marks.GAP
 
 
-def render(pose: Any, marks_showing: tuple[str, ...] = ()) -> Any:
+def render(
+    pose: Any, marks_showing: tuple[str, ...] = (), outfit: str | None = None
+) -> Any:
     """Return the frame for *pose* as a mode-'1' image."""
     img, draw = new_frame()
-    knuffel.draw(draw, pose.x, pose.y, pose.size, pose.mood)
+    knuffel.draw(draw, pose.x, pose.y, pose.size, pose.mood, outfit=outfit)
     x = WIDTH - marks.GAP - marks.SIZE
     for name in MARK_ORDER:
         if name in marks_showing:

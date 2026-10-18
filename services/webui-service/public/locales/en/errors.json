@@ -121,5 +121,6 @@
   "usb_files_failed": "Could not read USB files",
   "usb_import_failed": "Import failed",
   "versions_unknown_no_docker": "Running versions are unknown without Docker access",
-  "wifi_connect_failed": "WiFi connection failed"
+  "wifi_connect_failed": "WiFi connection failed",
+  "invalid_ambient_sound": "Unknown ambient sound."
 }

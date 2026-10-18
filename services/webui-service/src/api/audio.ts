@@ -3,8 +3,11 @@ import type {
   AudioDevicesResponse,
   AudioSessionResponse,
   AudioStatus,
+  AmbientStatusResponse,
   AudioTroubleshootResult,
   HardwareLockStatus,
+  IntercomRequest,
+  IntercomResponse,
   PlayRequest,
   RepeatMode,
   SleepTimerStatus,
@@ -66,6 +69,34 @@ export const audioApi = {
 
   setHardwareLock: async (locked: boolean): Promise<HardwareLockStatus> => {
     const response = await apiClient.post<HardwareLockStatus>('/audio/hardware-lock', { locked });
+    return response.data;
+  },
+
+  getAmbient: async (): Promise<AmbientStatusResponse> => {
+    const response = await apiClient.get<AmbientStatusResponse>('/audio/ambient');
+    return response.data;
+  },
+
+  playAmbient: async (sound: string, durationMinutes = 30): Promise<{ status: string; active: string | null }> => {
+    const response = await apiClient.post<{ status: string; active: string | null }>('/audio/ambient', {
+      sound,
+      duration_minutes: durationMinutes,
+    });
+    return response.data;
+  },
+
+  sendIntercom: async (request: IntercomRequest): Promise<IntercomResponse> => {
+    const response = await apiClient.post<IntercomResponse>('/audio/intercom', request);
+    return response.data;
+  },
+
+  sendIntercomVoice: async (blob: Blob, filename = 'intercom.webm'): Promise<IntercomResponse> => {
+    const formData = new FormData();
+    formData.append('file', blob, filename);
+    const response = await apiClient.post<IntercomResponse>('/audio/intercom-voice', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30_000,
+    });
     return response.data;
   },
 
