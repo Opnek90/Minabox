@@ -38,7 +38,7 @@
   "display_service_unreachable": "Display service not reachable",
   "display_test_failed": "Display test failed",
   "docker_prune_failed": "Docker cleanup failed",
-  "domain_not_allowed": "This domain is not allowed",
+  "domain_not_allowed": "This domain is not enabled for import. You can set the allowed domains in the settings under media import.",
   "export_in_progress": "An export is already running - please wait a moment",
   "export_rate_limited": "Please wait a moment before creating another export",
   "factory_reset_failed": "Factory reset failed",

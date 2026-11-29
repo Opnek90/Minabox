@@ -55,18 +55,48 @@ def read_allowed_domains() -> frozenset[str]:
     return frozenset(clamp_allowed_domains(raw))
 
 
+# Short-link / embed hosts that serve the same content as a main domain.
+# Phones share YouTube links as "youtu.be/<id>" - without this alias a list
+# containing "youtube.com" rejects every link coming from the share sheet.
+_HOST_ALIASES: dict[str, str] = {
+    "youtu.be": "youtube.com",
+    "youtube-nocookie.com": "youtube.com",
+}
+
+# Prefixes that only select the desktop/mobile flavour of a site.
+_FLAVOUR_PREFIXES = ("www.", "m.")
+
+
+def _canonical_host(host: str) -> str:
+    """Lowercase *host*, drop a leading www./m. and resolve short-link aliases."""
+    host = host.strip().lower().rstrip(".")
+    for prefix in _FLAVOUR_PREFIXES:
+        if host.startswith(prefix):
+            host = host[len(prefix):]
+            break
+    return _HOST_ALIASES.get(host, host)
+
+
 def is_domain_allowed(hostname: str, allowed_domains: frozenset[str]) -> bool:
     """Whether *hostname* matches an allowed entry or one of its subdomains.
 
     A user adding "bandcamp.com" clearly means to cover
     "www.bandcamp.com" too - matching only the exact string they typed
     was a real point of confusion (a URL only worked in whichever form
-    happened to be in the list). "evilbandcamp.com" must not match
+    happened to be in the list). The same goes the other way round: an
+    entry "www.youtube.com" must also accept the "m.youtube.com" and
+    "youtu.be" links a phone shares, so both sides are reduced to their
+    canonical host first. "evilbandcamp.com" must not match
     "bandcamp.com", so the suffix check requires the "." separator.
     """
-    hostname = hostname.lower()
+    host = _canonical_host(hostname)
+    if not host:
+        return False
+    canonical_allowed = {_canonical_host(d) for d in allowed_domains}
     return any(
-        hostname == domain or hostname.endswith(f".{domain}") for domain in allowed_domains
+        host == domain or host.endswith(f".{domain}")
+        for domain in canonical_allowed
+        if domain
     )
 
 

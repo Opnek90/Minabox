@@ -86,3 +86,25 @@ def test_is_domain_allowed_rejects_lookalike_domains():
     allowed = frozenset({"bandcamp.com"})
     assert not is_domain_allowed("evilbandcamp.com", allowed)
     assert not is_domain_allowed("bandcamp.com.evil.org", allowed)
+
+
+@pytest.mark.parametrize(
+    "hostname",
+    ["www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "YOUTU.BE"],
+)
+def test_is_domain_allowed_accepts_mobile_youtube_links_for_www_entry(hostname):
+    """Regression: with only "www.youtube.com" in the list, links shared from a
+    phone (youtu.be / m.youtube.com / youtube.com/shorts) were rejected."""
+    assert is_domain_allowed(hostname, frozenset({"www.youtube.com"}))
+
+
+def test_is_domain_allowed_short_link_entry_covers_main_domain():
+    assert is_domain_allowed("www.youtube.com", frozenset({"youtu.be"}))
+
+
+def test_is_domain_allowed_alias_does_not_open_other_domains():
+    allowed = frozenset({"www.youtube.com"})
+    assert not is_domain_allowed("evilyoutube.com", allowed)
+    assert not is_domain_allowed("youtu.be.evil.org", allowed)
+    assert not is_domain_allowed("soundcloud.com", allowed)
+    assert not is_domain_allowed("", allowed)
