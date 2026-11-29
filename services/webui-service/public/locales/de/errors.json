@@ -38,7 +38,7 @@
   "display_service_unreachable": "Display-Dienst nicht erreichbar",
   "display_test_failed": "Display-Test fehlgeschlagen",
   "docker_prune_failed": "Docker-Aufräumen fehlgeschlagen",
-  "domain_not_allowed": "Diese Domain ist nicht erlaubt",
+  "domain_not_allowed": "Diese Domain ist nicht für den Import freigegeben. Erlaubte Domains kannst du in den Einstellungen unter Medien-Import festlegen.",
   "export_in_progress": "Es läuft bereits ein Export – bitte kurz warten",
   "export_rate_limited": "Bitte kurz warten, bevor ein neuer Export erstellt wird",
   "factory_reset_failed": "Zurücksetzen auf Werkseinstellungen fehlgeschlagen",

@@ -25,6 +25,7 @@ import { useToast } from '@/contexts/ToastContext';
 import type { Track } from '@/types/api';
 import { ActionButton } from '@/components/ui/ActionButton';
 import { formatTime } from '@/utils/formatTime';
+import { apiErrorCode } from '@/utils/apiError';
 import { ResponsiveDialog } from '@/components/common/ResponsiveDialog';
 
 const CONFIRM_CHECKBOX_ID = 'media-import-confirm';
@@ -83,7 +84,14 @@ export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { t } = useTranslation('media');
+  const { t, i18n } = useTranslation('media');
+
+  // Show the backend's specific reason (e.g. domain_not_allowed) when it has a
+  // translation, instead of one generic message for every failure.
+  const describeError = (err: unknown, fallbackKey: string): string => {
+    const code = apiErrorCode(err);
+    return code && i18n.exists(`errors:${code}`) ? t(`errors:${code}` as never) : t(fallbackKey as never);
+  };
   const { showError, showSuccess } = useToast();
 
   const [url, setUrl] = useState('');
@@ -213,8 +221,8 @@ export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
       setEditTitle(info.title ?? '');
       setEditArtist(info.artist ?? '');
       setEditAlbum('');
-    } catch {
-      setPreviewError(t('media_import.preview_error'));
+    } catch (err) {
+      setPreviewError(describeError(err, 'media_import.preview_error'));
     } finally {
       setValidating(false);
     }
@@ -242,8 +250,8 @@ export const MediaImportDialog: React.FC<MediaImportDialogProps> = ({
 
       // status === 'pending' → start polling
       startPolling(track_id);
-    } catch {
-      showError(t('media_import.error'));
+    } catch (err) {
+      showError(describeError(err, 'media_import.error'));
       setImporting(false);
       setDownloadStatus(null);
     }
