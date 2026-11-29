@@ -157,12 +157,26 @@ class BackendService:
         # services get it on subscribe. publish_state() does not raise and is
         # replayed after a reconnect, so a broker outage neither fails startup
         # nor loses the retained value when the broker comes back.
+        from backend_service.core.alarm_clock import (
+            read_creative_settings,
+            run_alarm_loop,
+        )
+
+        creative = read_creative_settings()
         topic = get_mqtt_topic(self.config.env.minabox_device_id, "config", "general")
         await self._mqtt_client.publish_state(
             topic,
-            {"log_level": self.config.env.log_level},
+            {
+                "log_level": self.config.env.log_level,
+                "child_birthday": creative["child_birthday"],
+                "sleep_trainer_enabled": creative["sleep_trainer_enabled"],
+                "sleep_trainer_wake_time": creative["sleep_trainer_wake_time"],
+            },
             qos=1,
             retain=True,
+        )
+        self._alarm_task = asyncio.create_task(
+            run_alarm_loop(self._db, self._mqtt_client, self._mqtt_handlers)
         )
         logger.debug("config_general_published_retained", topic=topic)
 

@@ -45,7 +45,33 @@
       "col_action": "Action",
       "source_webui": "WebUI / Player"
     },
-    "minutes_value": "{{value}} min"
+    "minutes_value": "{{value}} min",
+    "creative": {
+      "sleep_trainer_title": "Sleep Trainer & Gentle Morning Alarm",
+      "sleep_trainer_hint": "Shows a moon at night and a small sun on the display starting at wake-up time. Optionally wakes your child gently with fading-in sounds.",
+      "sleep_trainer_enabled": "Sun-or-Moon sleep trainer on display",
+      "sleep_trainer_wake_time": "Wake-up time (sun appears)",
+      "alarm_enabled": "Gentle morning alarm enabled",
+      "alarm_time": "Alarm time",
+      "alarm_sound": "Alarm sound",
+      "alarm_sound_birds": "Morning Chimes",
+      "alarm_sound_rain": "Gentle Rain",
+      "alarm_sound_waves": "Ocean Waves",
+      "alarm_volume": "Target volume (%)",
+      "alarm_fade_minutes": "Fade-in duration (min)",
+      "ambient_after_sleep_title": "Soundscape After Sleep Timer",
+      "ambient_after_sleep_hint": "When bedtime playback ends via the sleep timer, a gentle soundscape can continue softly so sudden silence does not wake the child.",
+      "ambient_after_sleep_sound": "Sound after sleep timer",
+      "ambient_none": "Off (stop immediately)",
+      "ambient_rain": "Gentle Rain",
+      "ambient_waves": "Ocean Waves",
+      "ambient_white_noise": "Slumber Noise",
+      "ambient_after_sleep_minutes": "Continue for (min)",
+      "knuffel_and_audio_title": "Knuffel Outfits & Audio Comfort",
+      "knuffel_and_audio_hint": "On your child's birthday Knuffel wears a party hat (a winter cap in December, bunny ears at Easter). Loudness normalization evens out quiet voice recordings and downloads.",
+      "child_birthday": "Child's birthday (MM-DD or YYYY-MM-DD)",
+      "normalize_audio_uploads": "Automatic loudness normalization (EBU R128) for uploads & recordings"
+    }
   },
   "navigation": {
     "player": "Player",

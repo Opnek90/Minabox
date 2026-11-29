@@ -88,6 +88,9 @@ class StateManager:
         }
         self._error_since: float | None = None
         self._hardware_locked: bool = False
+        self._child_birthday: str | None = None
+        self._sleep_trainer_enabled: bool = False
+        self._sleep_trainer_wake_time: str = "07:00"
         self._position_anchor: float = clock()
 
     def update_audio(self, topic: str, payload: bytes) -> None:
@@ -237,3 +240,31 @@ class StateManager:
     def is_hardware_locked(self) -> bool:
         """True while remote-control hardware lock is active."""
         return self._hardware_locked
+
+    def update_general_settings(self, payload: bytes) -> None:
+        """Read optional display-relevant settings from config/general."""
+        try:
+            data = json.loads(payload.decode("utf-8"))
+            if not isinstance(data, dict):
+                return
+            if "child_birthday" in data:
+                val = data.get("child_birthday")
+                self._child_birthday = str(val).strip() if val else None
+            if "sleep_trainer_enabled" in data:
+                self._sleep_trainer_enabled = bool(data.get("sleep_trainer_enabled"))
+            if "sleep_trainer_wake_time" in data and data.get("sleep_trainer_wake_time"):
+                self._sleep_trainer_wake_time = str(data.get("sleep_trainer_wake_time"))
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+            pass
+
+    @property
+    def child_birthday(self) -> str | None:
+        return self._child_birthday
+
+    @property
+    def sleep_trainer_enabled(self) -> bool:
+        return self._sleep_trainer_enabled
+
+    @property
+    def sleep_trainer_wake_time(self) -> str:
+        return self._sleep_trainer_wake_time

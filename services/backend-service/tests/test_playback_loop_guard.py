@@ -280,3 +280,23 @@ async def test_hardware_lock_blocks_buttons_and_rfid_and_emits_remote_locked() -
 
     await handlers.set_hardware_lock(False, reason="manual")
     assert handlers.hardware_locked is False
+
+
+
+def test_ambient_wav_and_chime_generation_and_normalization(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend_service.core.ambient_sounds import (
+        ensure_ambient_wav,
+        ensure_intercom_chime_wav,
+        normalize_wav_in_place,
+    )
+
+    monkeypatch.setenv("AUDIO_STORAGE_PATH", str(tmp_path))
+    for snd in ("rain", "waves", "white_noise", "birds"):
+        wav = ensure_ambient_wav(snd)
+        assert wav.is_file()
+        assert wav.stat().st_size > 100_000
+
+    chime = ensure_intercom_chime_wav()
+    assert chime.is_file()
+    assert chime.stat().st_size > 20_000
+    assert normalize_wav_in_place(chime) is True

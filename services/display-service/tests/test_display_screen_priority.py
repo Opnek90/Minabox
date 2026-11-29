@@ -444,3 +444,25 @@ class TestRemoteLocked:
 
         service._handle_mqtt_message(HARDWARE_LOCK, b'{"locked": false}')
         assert "locked" not in service._idle_marks()
+
+
+class TestOutfitsAndSleepTrainer:
+    def test_outfit_for_date_birthday_santa_and_bunny(self):
+        from datetime import date
+        from display_service.render import knuffel
+
+        assert knuffel.outfit_for_date(date(2026, 5, 14), "05-14") == knuffel.OUTFIT_PARTY
+        assert knuffel.outfit_for_date(date(2026, 12, 10), "2021-12-10") == knuffel.OUTFIT_PARTY
+        assert knuffel.outfit_for_date(date(2026, 12, 24), None) == knuffel.OUTFIT_SANTA
+        # Easter Sunday 2026 is April 5
+        assert knuffel.outfit_for_date(date(2026, 4, 5), None) == knuffel.OUTFIT_BUNNY
+        assert knuffel.outfit_for_date(date(2026, 7, 15), None) is None
+
+    def test_general_settings_updates_birthday_and_sleep_trainer(self, service: DisplayService):
+        service._handle_mqtt_message(
+            "minabox/box1/config/general",
+            b'{"child_birthday": "05-14", "sleep_trainer_enabled": true, "sleep_trainer_wake_time": "06:45"}',
+        )
+        assert service.state_manager.child_birthday == "05-14"
+        assert service.state_manager.sleep_trainer_enabled is True
+        assert service.state_manager.sleep_trainer_wake_time == "06:45"

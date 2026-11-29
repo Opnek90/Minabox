@@ -36,6 +36,7 @@ from backend_service.core.announcements import (
 from backend_service.core.api_errors import ApiError
 from backend_service.core.capabilities import require_feature
 from backend_service.core.debug_export.runtime_buffers import structlog_ring_processor
+from backend_service.core.alarm_clock import read_creative_settings
 from backend_service.core.general_settings import WRITABLE_KEYS
 from backend_service.core.json_store import write_json_atomic
 from backend_service.core.media_settings import (
@@ -271,6 +272,7 @@ def _general_settings_read() -> dict:
         "online_metadata_lookup_enabled": online_metadata_lookup_enabled,
         "analytics_retention_weeks": analytics_retention_weeks,
         **announcements,
+        **read_creative_settings(),
     }
 
 
@@ -413,7 +415,12 @@ async def update_general_config(body: dict) -> dict:
     if _mqtt_client is not None:
         config = get_config()
         topic = get_mqtt_topic(config.env.minabox_device_id, "config", "general")
-        payload = {"log_level": data.get("log_level", out.get("log_level", "INFO"))}
+        payload = {
+            "log_level": data.get("log_level", out.get("log_level", "INFO")),
+            "child_birthday": out.get("child_birthday", ""),
+            "sleep_trainer_enabled": out.get("sleep_trainer_enabled", False),
+            "sleep_trainer_wake_time": out.get("sleep_trainer_wake_time", "07:00"),
+        }
         await _mqtt_client.publish(topic, payload, qos=1, retain=True)
         logger.debug("config_general_published", topic=topic)
 

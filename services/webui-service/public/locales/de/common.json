@@ -45,7 +45,33 @@
       "col_action": "Aktion",
       "source_webui": "WebUI / Player"
     },
-    "minutes_value": "{{value}} Min."
+    "minutes_value": "{{value}} Min.",
+    "creative": {
+      "sleep_trainer_title": "Schlaftrainer & Sanfter Musik-Wecker",
+      "sleep_trainer_hint": "Zeigt nachts einen Mond und morgens ab der Aufstehzeit eine kleine Sonne auf dem Display. Optional weckt die Box sanft mit ansteigender Musik.",
+      "sleep_trainer_enabled": "Sonne-oder-Mond-Schlaftrainer auf dem Display",
+      "sleep_trainer_wake_time": "Aufstehzeit (Sonne erscheint)",
+      "alarm_enabled": "Sanfter Musik-Wecker aktiv",
+      "alarm_time": "Weckzeit",
+      "alarm_sound": "Weckklang",
+      "alarm_sound_birds": "Morgen-Glockenspiel",
+      "alarm_sound_rain": "Sanfter Regen",
+      "alarm_sound_waves": "Meeresrauschen",
+      "alarm_volume": "Ziel-Lautstärke (%)",
+      "alarm_fade_minutes": "Sanftes Einblenden (Min.)",
+      "ambient_after_sleep_title": "Klangteppich nach dem Einschlaf-Timer",
+      "ambient_after_sleep_hint": "Wenn das Hörspiel abends per Sleep-Timer endet, kann leise ein beruhigender Klangteppich weiterspielen, damit keine plötzliche Stille entsteht.",
+      "ambient_after_sleep_sound": "Klang nach Sleep-Timer",
+      "ambient_none": "Aus (direkt stoppen)",
+      "ambient_rain": "Sanfter Regen",
+      "ambient_waves": "Meeresrauschen",
+      "ambient_white_noise": "Schlummer-Rauschen",
+      "ambient_after_sleep_minutes": "Nachlaufdauer (Min.)",
+      "knuffel_and_audio_title": "Knuffel-Feiertage & Audio-Komfort",
+      "knuffel_and_audio_hint": "Am Geburtstag trägt Knuffel ein Partyhütchen (im Dezember eine Zipfelmütze, an Ostern Hasenohren). Die Lautstärke-Normalisierung gleicht leise Sprachaufnahmen und Downloads automatisch an.",
+      "child_birthday": "Geburtstag des Kindes (MM-TT oder JJJJ-MM-TT)",
+      "normalize_audio_uploads": "Automatische Lautstärke-Normalisierung (EBU R128) für Uploads & Aufnahmen"
+    }
   },
   "navigation": {
     "player": "Wiedergabe",

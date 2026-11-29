@@ -131,5 +131,18 @@ WRITABLE_KEYS: frozenset[str] = frozenset(
         # back on every visit.
         "setup_completed",
         "setup_version",
+        # Creative features (#6, #7, #13, #17):
+        "child_birthday",
+        "sleep_trainer_enabled",
+        "sleep_trainer_wake_time",
+        "alarm_enabled",
+        "alarm_time",
+        "alarm_sound",
+        "alarm_track_id",
+        "alarm_volume",
+        "alarm_fade_in_minutes",
+        "ambient_after_sleep_sound",
+        "ambient_after_sleep_minutes",
+        "normalize_audio_uploads",
     }
 )

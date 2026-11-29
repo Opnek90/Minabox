@@ -94,3 +94,15 @@ def locked(canvas: Any, x: int, y: int, size: int = SIZE) -> None:
         kr = max(1, size // 10)
         canvas.ellipse([kx - kr, ky - kr - 1, kx + kr, ky + kr - 1], fill=0)
         canvas.line([(kx, ky), (kx, ky + kr + 2)], fill=0, width=max(1, kr))
+
+
+def sun(canvas: Any, x: int, y: int, size: int = SIZE) -> None:
+    """A small sun with rays: morning wake-up time has arrived."""
+    cx = x + size // 2
+    cy = y + size // 2
+    r = max(2, size // 4)
+    canvas.ellipse([cx - r, cy - r, cx + r, cy + r], fill=1)
+    ray = max(1, size // 2 - 1)
+    diag = max(1, round(ray * 0.7))
+    for dx, dy in ((0, -ray), (0, ray), (-ray, 0), (ray, 0), (-diag, -diag), (diag, -diag), (-diag, diag), (diag, diag)):
+        canvas.line([(cx, cy), (cx + dx, cy + dy)], fill=1, width=1)

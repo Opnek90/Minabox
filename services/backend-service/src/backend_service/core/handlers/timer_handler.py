@@ -347,14 +347,38 @@ class TimerHandler:
             })
         try:
             await asyncio.sleep(minutes * 60)
-            self.dispatcher.mark_deliberate_stop()
-            self.dispatcher.playback_intent_active = False
-            await self.dispatcher.mqtt_client.publish_audio_command("stop", {})
-            if getattr(self.dispatcher, "hardware_locked", False) and hasattr(
-                self.dispatcher, "set_hardware_lock"
-            ):
-                await self.dispatcher.set_hardware_lock(False, reason="sleep_timer")
-            logger.info("sleep_timer_fired", minutes=minutes)
+            from backend_service.core.alarm_clock import (
+                read_creative_settings,
+                start_ambient_playback,
+            )
+
+            creative = read_creative_settings()
+            after_sound = creative["ambient_after_sleep_sound"]
+            current_tid = str(self.dispatcher.audio_status_cache.get("track_id") or "")
+            if after_sound != "none" and not current_tid.startswith("ambient-"):
+                await self._restore_volume()
+                logger.info(
+                    "sleep_timer_transition_to_ambient",
+                    sound=after_sound,
+                    minutes=creative["ambient_after_sleep_minutes"],
+                )
+                asyncio.create_task(
+                    start_ambient_playback(
+                        self.dispatcher.mqtt_client,
+                        self.dispatcher,
+                        after_sound,
+                        duration_minutes=creative["ambient_after_sleep_minutes"],
+                    )
+                )
+            else:
+                self.dispatcher.mark_deliberate_stop()
+                self.dispatcher.playback_intent_active = False
+                await self.dispatcher.mqtt_client.publish_audio_command("stop", {})
+                if getattr(self.dispatcher, "hardware_locked", False) and hasattr(
+                    self.dispatcher, "set_hardware_lock"
+                ):
+                    await self.dispatcher.set_hardware_lock(False, reason="sleep_timer")
+                logger.info("sleep_timer_fired", minutes=minutes)
         except asyncio.CancelledError:
             logger.info("sleep_timer_cancelled")
         finally:

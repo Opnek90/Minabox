@@ -121,5 +121,6 @@
   "usb_files_failed": "USB-Dateien konnten nicht gelesen werden",
   "usb_import_failed": "Import fehlgeschlagen",
   "versions_unknown_no_docker": "Ohne Docker-Zugriff sind die laufenden Versionen nicht bekannt",
-  "wifi_connect_failed": "WLAN-Verbindung fehlgeschlagen"
+  "wifi_connect_failed": "WLAN-Verbindung fehlgeschlagen",
+  "invalid_ambient_sound": "Unbekannter Einschlafklang."
 }

@@ -234,7 +234,16 @@ class AudioHandler:
         # Enrich payload with track metadata and broadcast via WebSocket
         payload = dict(data)
         track_id_raw = payload.get("track_id")
-        if track_id_raw is not None and _db_module.db_manager:
+        if isinstance(track_id_raw, str) and track_id_raw.startswith("ambient-"):
+            from backend_service.core.ambient_sounds import AMBIENT_SOUNDS
+
+            sound_key = track_id_raw.split("-", 1)[1]
+            info = AMBIENT_SOUNDS.get(sound_key)
+            if info:
+                payload["track_title"] = info["title_de"]
+                payload["track_artist"] = "Minabox Klangteppich"
+                payload["track_album"] = "Einschlafklaenge"
+        elif track_id_raw is not None and _db_module.db_manager:
             session = _db_module.db_manager.get_session()
             try:
                 if isinstance(track_id_raw, str) and track_id_raw.startswith("stream-"):

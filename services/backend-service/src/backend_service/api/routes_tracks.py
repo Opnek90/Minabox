@@ -818,6 +818,12 @@ async def upload_track(
         db.refresh(track)
         logger.info("api_upload_track_completed", track_id=track.id, title=track.title)
 
+        from backend_service.core.ambient_sounds import normalize_uploaded_audio
+
+        norm_task = asyncio.create_task(normalize_uploaded_audio(file_path))
+        _background_tasks.add(norm_task)
+        norm_task.add_done_callback(_background_tasks.discard)
+
         # The file carried no artist/album/cover and the user has opted in to
         # third-party lookups: resolve the rest in the background so the upload
         # response stays quick. The WebUI picks the values up on its next

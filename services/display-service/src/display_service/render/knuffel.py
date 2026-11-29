@@ -12,6 +12,7 @@ nothing next to the 1024 of a whole frame.
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 AWAKE = "awake"
@@ -25,6 +26,13 @@ SINGING = "singing"
 BELTING = "belting"
 SHAKE_LEFT = "shake_left"
 SHAKE_RIGHT = "shake_right"
+DANCE_LEFT = "dance_left"
+DANCE_RIGHT = "dance_right"
+
+OUTFIT_PARTY = "party"
+OUTFIT_SANTA = "santa"
+OUTFIT_BUNNY = "bunny"
+OUTFITS = (OUTFIT_PARTY, OUTFIT_SANTA, OUTFIT_BUNNY)
 
 MOODS = (
     AWAKE,
@@ -38,9 +46,12 @@ MOODS = (
     BELTING,
     SHAKE_LEFT,
     SHAKE_RIGHT,
+    DANCE_LEFT,
+    DANCE_RIGHT,
 )
 WAVING = (WAVE_UP, WAVE_DOWN)
 SHAKING = (SHAKE_LEFT, SHAKE_RIGHT)
+DANCING = (DANCE_LEFT, DANCE_RIGHT)
 
 # Everything below is in fortieths of the sprite's size.
 _GRID = 40.0
@@ -56,7 +67,57 @@ def wave_overhang(size: int) -> int:
     return round(WAVE_OVERHANG_UNITS * size / _GRID)
 
 
-def draw(canvas: Any, x: int, y: int, size: int, mood: str = AWAKE) -> None:
+def _easter_sunday(year: int) -> date:
+    """Anonymous Gregorian algorithm for Easter Sunday."""
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    l_val = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_val) // 451
+    month = (h + l_val - 7 * m + 114) // 31
+    day = ((h + l_val - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def outfit_for_date(today: date, birthday: str | None = None) -> str | None:
+    """Return a festive outfit ('party', 'santa', 'bunny') for *today*, or None.
+
+    *birthday* accepts 'MM-DD' or 'YYYY-MM-DD' and takes priority over seasonal
+    outfits so a December or Easter birthday still gets the party hat.
+    """
+    if birthday:
+        parts = birthday.strip().split("-")
+        if len(parts) >= 2:
+            try:
+                b_month = int(parts[-2])
+                b_day = int(parts[-1])
+                if (today.month, today.day) == (b_month, b_day):
+                    return OUTFIT_PARTY
+            except ValueError:
+                pass
+    if today.month == 12 and 1 <= today.day <= 26:
+        return OUTFIT_SANTA
+    easter = _easter_sunday(today.year)
+    if (easter - timedelta(days=2)) <= today <= (easter + timedelta(days=1)):
+        return OUTFIT_BUNNY
+    return None
+
+
+def draw(
+    canvas: Any,
+    x: int,
+    y: int,
+    size: int,
+    mood: str = AWAKE,
+    outfit: str | None = None,
+) -> None:
     """Draw Knuffel with the top left of his box at (x, y), *size* px across."""
     unit = size / _GRID
 
@@ -85,11 +146,35 @@ def draw(canvas: Any, x: int, y: int, size: int, mood: str = AWAKE) -> None:
         )
 
     ear_shift = -1.5 if mood == SHAKE_LEFT else (1.5 if mood == SHAKE_RIGHT else 0.0)
-    canvas.ellipse(box(4 + ear_shift, 0, 15 + ear_shift, 13), fill=1)   # left ear
-    canvas.ellipse(box(25 + ear_shift, 0, 36 + ear_shift, 13), fill=1)  # right ear
+    left_ear_dy = -1.5 if mood == DANCE_LEFT else (1.5 if mood == DANCE_RIGHT else 0.0)
+    right_ear_dy = 1.5 if mood == DANCE_LEFT else (-1.5 if mood == DANCE_RIGHT else 0.0)
+    if outfit == OUTFIT_BUNNY:
+        # Tall bunny ears reaching from the top of the box into the head.
+        canvas.ellipse(box(6 + ear_shift, 0, 14 + ear_shift, 16), fill=1)
+        canvas.ellipse(box(26 + ear_shift, 0, 34 + ear_shift, 16), fill=1)
+    else:
+        canvas.ellipse(
+            box(4 + ear_shift, max(0.0, 1.5 + left_ear_dy), 15 + ear_shift, 13 + left_ear_dy),
+            fill=1,
+        )  # left ear
+        canvas.ellipse(
+            box(25 + ear_shift, max(0.0, 1.5 + right_ear_dy), 36 + ear_shift, 13 + right_ear_dy),
+            fill=1,
+        )  # right ear
     canvas.ellipse(box(2, 8, 38, 36), fill=1)   # body
-    canvas.ellipse(box(7, 32, 17, 39), fill=1)  # left foot
-    canvas.ellipse(box(23, 32, 33, 39), fill=1)  # right foot
+    left_foot_dy = -2.0 if mood == DANCE_LEFT else 0.0
+    right_foot_dy = -2.0 if mood == DANCE_RIGHT else 0.0
+    canvas.ellipse(box(7, 32 + left_foot_dy, 17, 39 + left_foot_dy), fill=1)   # left foot
+    canvas.ellipse(box(23, 32 + right_foot_dy, 33, 39 + right_foot_dy), fill=1)  # right foot
+
+    if outfit == OUTFIT_PARTY:
+        # Party cone hat between the ears with a small pom-pom on top.
+        canvas.polygon([point(15, 9), point(20, 1), point(25, 9)], fill=1)
+        canvas.ellipse(box(18.5, 0, 21.5, 3), fill=1)
+    elif outfit == OUTFIT_SANTA:
+        # Winter cap drooping slightly to the right with a pom-pom at the tip.
+        canvas.polygon([point(13, 9), point(21, 1), point(29, 6), point(27, 9)], fill=1)
+        canvas.ellipse(box(28, 4, 32, 8), fill=1)
 
     face_shift = -4.0 if mood == SHAKE_LEFT else (4.0 if mood == SHAKE_RIGHT else 0.0)
     eyes = (point(12 + face_shift, 19), point(28 + face_shift, 19))

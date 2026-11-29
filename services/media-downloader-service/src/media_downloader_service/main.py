@@ -14,10 +14,16 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 
 from media_downloader_service.config import load_config
-from media_downloader_service.downloader import DownloadError, MediaDownloader, ProgressUpdate
+from media_downloader_service.downloader import (
+    DownloadError,
+    MediaDownloader,
+    ProgressUpdate,
+    normalize_audio_file,
+)
 from media_downloader_service.models import (
     DownloadRequest,
     DownloadResponse,
+    NormalizeRequest,
     ProgressResponse,
     VideoInfoResponse,
 )
@@ -221,6 +227,21 @@ async def get_video_info(url: str = Query(..., description="Media URL")) -> Vide
         thumbnail=info["thumbnail"],
         video_id=info["video_id"],
     )
+
+
+
+@app.post("/normalize")
+async def normalize_endpoint(request: NormalizeRequest) -> JSONResponse:
+    """Normalize an existing audio file inside the shared audio volume."""
+    target = Path(request.file_path)
+    try:
+        parent = _resolve_output_dir(str(target.parent))
+    except DownloadError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    resolved_file = parent / target.name
+    async with _download_semaphore:
+        ok = await asyncio.to_thread(normalize_audio_file, resolved_file)
+    return JSONResponse({"normalized": ok, "file_path": str(resolved_file)})
 
 
 def run() -> None:

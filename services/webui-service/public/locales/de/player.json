@@ -70,5 +70,33 @@
     "locked_tooltip": "Box-Eingaben gesperrt – tippen zum Entsperren",
     "unlocked_tooltip": "Fernsteuerungsmodus: Box-Tasten & Figuren sperren",
     "active_badge": "Box gesperrt"
+  },
+  "ambient": {
+    "title": "Klangteppich & Einschlafklänge",
+    "rain": "Sanfter Regen",
+    "waves": "Meeresrauschen",
+    "white_noise": "Schlummer-Rauschen",
+    "birds": "Morgen-Glockenspiel",
+    "duration_label": "Spieldauer (Min.)",
+    "started": "Klangteppich gestartet",
+    "error": "Klangteppich konnte nicht gestartet werden"
+  },
+  "intercom": {
+    "title": "Live-Durchsage an die Box",
+    "tooltip": "Durchsage / Gong an die Box senden",
+    "presets_label": "Schnell-Durchsagen (mit Gong)",
+    "preset_dinner": "🍝 Essen ist fertig!",
+    "preset_come_here": "👋 Bitte kurz herkommen!",
+    "preset_five_minutes": "⏱️ Noch 5 Minuten!",
+    "preset_bedtime": "🪥 Zeit fürs Bett & Zähneputzen!",
+    "chime_only": "🔔 Nur Gong abspielen",
+    "custom_label": "Eigener Text (Sprachausgabe)",
+    "custom_placeholder": "z. B. Oma ist am Telefon…",
+    "send_text": "Sprechen",
+    "voice_label": "Oder eigene Stimme live einsprechen",
+    "record_start": "Mikrofon starten",
+    "record_stop": "Aufnahme absenden",
+    "sent_success": "Durchsage gesendet",
+    "error": "Durchsage fehlgeschlagen"
   }
 }

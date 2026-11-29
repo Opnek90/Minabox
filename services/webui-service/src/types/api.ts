@@ -611,6 +611,18 @@ export interface GeneralConfig {
    * title and artist to a third party. Applied without a restart.
    */
   online_metadata_lookup_enabled?: boolean;
+  child_birthday?: string;
+  sleep_trainer_enabled?: boolean;
+  sleep_trainer_wake_time?: string;
+  alarm_enabled?: boolean;
+  alarm_time?: string;
+  alarm_sound?: 'birds' | 'rain' | 'waves' | 'white_noise' | 'track';
+  alarm_track_id?: number | null;
+  alarm_volume?: number;
+  alarm_fade_in_minutes?: number;
+  ambient_after_sleep_sound?: 'none' | 'rain' | 'waves' | 'white_noise';
+  ambient_after_sleep_minutes?: number;
+  normalize_audio_uploads?: boolean;
   /**
    * Weeks of listening/scan history to keep. Older playback_events and
    * tag_scan_events are pruned daily. 0 = keep forever.
@@ -638,6 +650,31 @@ export interface HardwareLockStatus {
   locked: boolean;
   reason?: string;
   timestamp?: string;
+}
+
+export interface AmbientSoundItem {
+  id: 'rain' | 'waves' | 'white_noise' | 'birds';
+  title_de: string;
+  title_en: string;
+}
+
+export interface AmbientStatusResponse {
+  active: string | null;
+  sounds: AmbientSoundItem[];
+}
+
+export interface IntercomRequest {
+  text?: string | null;
+  preset?: 'dinner' | 'come_here' | 'five_minutes' | 'bedtime' | null;
+  chime_only?: boolean;
+}
+
+export interface IntercomResponse {
+  status: string;
+  chime_played: boolean;
+  tts_spoken?: boolean;
+  voice_played?: boolean;
+  text?: string | null;
 }
 
 export interface ServiceLogsResponse {

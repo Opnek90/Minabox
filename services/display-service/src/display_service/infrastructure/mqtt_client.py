@@ -66,5 +66,6 @@ class MQTTClient(BaseMQTTClient):
                 logger.error("config_reload_failed", error=str(exc), exc_info=True)
         elif topic.endswith("/config/general"):
             await self.apply_general_config(payload)
+            self._on_message(topic, payload)
         else:
             self._on_message(topic, payload)

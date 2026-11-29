@@ -38,6 +38,7 @@ from .infrastructure import (
 from .infrastructure import (
     shutdown as display_shutdown,
 )
+from .render import knuffel
 from .render.idle import render as render_idle
 from .render.idle import strip_width as idle_strip_width
 from .render.network import render_hotspot as render_net_hotspot
@@ -260,6 +261,10 @@ class DisplayService:
             return
         if topic.endswith("/led/remote-locked"):
             self._raise_notice(NOTICE_LOCKED)
+            return
+        if topic.endswith("/config/general"):
+            self.state_manager.update_general_settings(payload)
+            self._wake.set()
             return
         if topic.endswith("/system/hardware-lock"):
             self.state_manager.update_hardware_lock(payload)
@@ -553,6 +558,9 @@ class DisplayService:
                 view.title,
                 view.paused,
                 view.sleep_phase if view.paused else None,
+                view.dance_phase if not view.paused and not view.calm else None,
+                view.calm,
+                view.outfit,
                 view.muted,
                 round(view.fraction * 118 / PROGRESS_QUANTUM_PX),
                 view.arriving and not view.paused,
@@ -647,6 +655,26 @@ class DisplayService:
             logger.info("display_visibility_set", visible=visible)
         return visible
 
+
+    def _sleep_trainer_mark(self) -> str | None:
+        """Return 'sun' in the morning wake window, 'moon' at night, or None."""
+        if not self.state_manager.sleep_trainer_enabled:
+            return None
+        now_t = datetime.now().time()
+        try:
+            parts = self.state_manager.sleep_trainer_wake_time.split(":")
+            wake_min = int(parts[0]) * 60 + int(parts[1])
+        except (ValueError, IndexError):
+            wake_min = 7 * 60
+        cur_min = now_t.hour * 60 + now_t.minute
+        if wake_min <= cur_min < wake_min + 90:
+            return "sun"
+        cfg = self._display_config
+        night_from = cfg.brightness.night_from if cfg else "20:00"
+        if is_night(now_t, night_from, self.state_manager.sleep_trainer_wake_time):
+            return "moon"
+        return None
+
     def _idle_marks(self) -> tuple[str, ...]:
         """What is true but not worth a screen of its own.
 
@@ -659,7 +687,10 @@ class DisplayService:
             showing.append("error")
         if self.state_manager.is_hardware_locked():
             showing.append("locked")
-        if self.state_manager.get_sleep_timer()["active"]:
+        trainer_mark = self._sleep_trainer_mark()
+        if trainer_mark == "sun":
+            showing.append("sun")
+        if self.state_manager.get_sleep_timer()["active"] or trainer_mark == "moon":
             showing.append("sleep_timer")
         if self.state_manager.get_network().get("mode") == "local_only":
             # Connected to the LAN but no way out. Not a screen - the box works
@@ -732,12 +763,25 @@ class DisplayService:
             return f"notice:{kind}:{detail}", _NOTICE_RENDERERS[kind](detail)
         if screen == SCREEN_PLAYING:
             view = self.state_manager.get_playing_view()
+            outfit = knuffel.outfit_for_date(
+                datetime.now().date(), self.state_manager.child_birthday
+            )
+            calm = bool(self.state_manager.get_sleep_timer()["active"])
             if view.paused:
                 # Derived from the clock rather than counted up, so the rhythm
                 # does not depend on how often this happens to be called.
                 view = replace(
                     view,
                     sleep_phase=int(now / PAUSED_SLEEP_PHASE_SECONDS),
+                    outfit=outfit,
+                )
+            else:
+                step = round(view.fraction * 118 / PROGRESS_QUANTUM_PX)
+                view = replace(
+                    view,
+                    dance_phase=step % 2,
+                    calm=calm,
+                    outfit=outfit,
                 )
             return self._playing_fingerprint(view), render_playing(view)
         if screen == SCREEN_NETWORK:
@@ -756,12 +800,15 @@ class DisplayService:
         if screen == SCREEN_IDLE:
             animation = self._idle(now)
             showing = self._idle_marks()
+            outfit = knuffel.outfit_for_date(
+                datetime.now().date(), self.state_manager.child_birthday
+            )
             animation.set_reserved(idle_strip_width(showing), now)
             animation.advance(now)
             pose = animation.pose()
             return (
-                f"idle:{pose.x},{pose.y},{pose.mood},{showing}",
-                render_idle(pose, showing),
+                f"idle:{pose.x},{pose.y},{pose.mood},{showing},{outfit}",
+                render_idle(pose, showing, outfit=outfit),
             )
         return None
 
